@@ -1,0 +1,359 @@
+import { sleep, rand, todayStr } from '../lib/util.mjs';
+import { attachCapture } from './capture.mjs';
+import { countChromeProcesses } from './browser.mjs';
+
+const HOME = 'https://x.com/home';
+
+export class Engine {
+  constructor({ store, logger, config, browserManager, onChange }) {
+    this.store = store;
+    this.log = logger;
+    this.cfg = config;
+    this.bm = browserManager;
+    this.onChange = onChange;
+    this.running = false;
+    this.needLogin = false;
+    this.phase = 'idle';
+    this.currentKeyword = null;
+    this.lastError = null;
+    this.likeQueue = [];
+    this._attached = false;
+    this._loopPromise = null;
+    this._lastLoginWarn = 0;
+    this.account = store.state.account || null;
+  }
+
+  changed() { try { this.onChange?.(); } catch { /* listener error */ } }
+
+  // Rebuild the like queue from channels left 'pending' by an earlier run.
+  _rebuildQueue() {
+    if (this.likeQueue.length) return;
+    const pending = [...this.store.channels.values()]
+      .filter((c) => c.likeState === 'pending')
+      .sort((a, b) => new Date(a.firstSeenAt) - new Date(b.firstSeenAt));
+    for (const ch of pending) {
+      if (this.likeQueue.length >= 200) break;
+      const src = ch.sources?.[0];
+      if (!src) continue;
+      this.likeQueue.push({ tweetId: src.tweetId, tweetUrl: src.tweetUrl, handle: src.handle, channelId: ch.id, host: ch.host, queuedAt: Date.now() });
+    }
+    if (this.likeQueue.length) this.log?.info('like', '从 pending 恢复点赞队列', { count: this.likeQueue.length });
+  }
+
+  start() {
+    if (this.running) return;
+    this.running = true;
+    this.log?.info('engine', '采集启动');
+    this._rebuildQueue();
+    if (!this._loopPromise) {
+      this._loopPromise = this._loop()
+        .catch((e) => this.log?.error('engine', 'loop crashed', { err: String(e?.message || e).slice(0, 200) }))
+        .finally(() => {
+          this._loopPromise = null;
+          this.phase = 'idle';
+          this.log?.info('engine', '采集循环退出');
+          this.changed();
+        });
+    }
+    this.changed();
+  }
+
+  stop() {
+    if (!this.running) return;
+    this.running = false;
+    this.log?.info('engine', '收到停止请求');
+    this.changed();
+  }
+
+  async _sleep(ms) {
+    const end = Date.now() + ms;
+    while (Date.now() < end && this.running) {
+      await sleep(Math.min(500, Math.max(1, end - Date.now())));
+    }
+  }
+
+  async _loop() {
+    while (this.running) {
+      try {
+        const r = await this._round();
+        if (r === 'needLogin') {
+          this.phase = 'needLogin';
+          this.changed();
+          await this._sleep(8000);
+          continue;
+        }
+      } catch (e) {
+        this.lastError = String(e?.message || e).slice(0, 300);
+        this.log?.error('engine', 'round failed', { err: this.lastError });
+        this.changed();
+        await this._sleep(15000);
+        continue;
+      }
+      await this._sleep((this.cfg.roundGapSec ?? 30) * 1000);
+    }
+  }
+
+  // ---- page / login -----------------------------------------------------------
+
+  async _readLoginDom(page) {
+    try {
+      return await page.evaluate(() => ({
+        loggedIn: !!document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]'),
+        loginForm:
+          !!document.querySelector('input[autocomplete="username"]') ||
+          /\/i\/flow\/login|\/login|\/i\/flow\/signup|\/account\/access/.test(location.pathname),
+        href: location.href,
+      }));
+    } catch {
+      return { loggedIn: false, loginForm: false, href: page.url() };
+    }
+  }
+
+  async _checkLogin(page, allowNav) {
+    let d = await this._readLoginDom(page);
+    if (d.loggedIn) return true;
+    const onX = /^https:\/\/(x|twitter|mobile\.x)\.com\//.test(page.url());
+    if (allowNav && !onX) {
+      await page
+        .goto(HOME, { waitUntil: 'domcontentloaded', timeout: 60000 })
+        .catch((e) => this.log?.warn('auth', 'goto home failed', { err: String(e?.message || e).slice(0, 120) }));
+      await sleep(rand(4500, 6500));
+      d = await this._readLoginDom(page);
+      if (d.loggedIn) return true;
+    }
+    if (Date.now() - this._lastLoginWarn > 60000) {
+      this._lastLoginWarn = Date.now();
+      this.log?.warn('auth', '未登录 — 请在弹出的 Chrome 窗口登录 X（看板顶部有按钮）', { href: d.href });
+    }
+    return false;
+  }
+
+  async showLogin() {
+    const { page } = await this.bm.ensure();
+    await this.bm.showWindow();
+    const u = page.url();
+    if (!/\/i\/flow\/login|\/login/.test(u)) {
+      await page.goto('https://x.com/i/flow/login', { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+    }
+    this.log?.info('auth', '登录窗口已弹出');
+    this.changed();
+  }
+
+  // Reads the logged-in account card (avatar / display name / @handle / uid) from the sidebar.
+  async _readAccount(page) {
+    try {
+      const acc = await page.evaluate(() => {
+        const btn = document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]');
+        if (!btn) return null;
+        const img = btn.querySelector('img');
+        const container = btn.querySelector('[data-testid^="UserAvatar-Container-"]');
+        const uid = container ? container.getAttribute('data-testid').replace('UserAvatar-Container-', '') : '';
+        const text = (btn.innerText || '').replace(/\u00a0/g, ' ').trim();
+        const lines = text.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+        const handle = (text.match(/@[A-Za-z0-9_]{1,15}/) || [''])[0];
+        let name = '';
+        for (const l of lines) {
+          if (l === handle || l.startsWith('@')) continue;
+          name = l;
+          break;
+        }
+        return { name, handle, userId: uid, avatar: img ? img.src : '' };
+      });
+      if (acc && (acc.handle || acc.name)) {
+        const prev = this.account;
+        this.account = acc;
+        this.store.state.account = { ...acc, capturedAt: new Date().toISOString() };
+        if (!prev || prev.handle !== acc.handle || prev.avatar !== acc.avatar) {
+          this.log?.info('auth', '账号已识别', { name: acc.name, handle: acc.handle, uid: acc.userId });
+          this.changed();
+        }
+        return acc;
+      }
+    } catch { /* DOM may be mid-navigation */ }
+    return null;
+  }
+
+  async logout() {
+    try {
+      await this.bm.ensure();
+      await this.bm.context.clearCookies();
+      this.account = null;
+      this.store.state.account = null;
+      this.needLogin = true;
+      this.log?.info('auth', '已退出 X 登录（清除本机托管配置的 Cookie）');
+      this.changed();
+    } catch (e) {
+      this.log?.warn('auth', 'logout failed', { err: String(e?.message || e).slice(0, 160) });
+    }
+  }
+
+  // ---- round ------------------------------------------------------------------
+
+  async _round() {
+    const { page } = await this.bm.ensure();
+    if (!this._attached) {
+      attachCapture(page, (tw, meta) => this._ingest(tw, meta), this.log);
+      this._attached = true;
+      this.log?.info('capture', '已挂载 GraphQL 响应监听');
+    }
+    countChromeProcesses().then((n) => { this.bm.info.chromeProcesses = n; }).catch(() => {});
+
+    const loggedIn = await this._checkLogin(page, true);
+    if (!loggedIn) {
+      this.needLogin = true;
+      return 'needLogin';
+    }
+    this.needLogin = false;
+    await this._readAccount(page);
+
+    const before = { ...this.store.state.stats };
+    this.phase = 'feed';
+    this.currentKeyword = null;
+    this.changed();
+
+    if (!/^https:\/\/x\.com\/home/.test(page.url())) {
+      await page
+        .goto(HOME, { waitUntil: 'domcontentloaded', timeout: 60000 })
+        .catch((e) => this.log?.warn('engine', 'goto home failed', { err: String(e?.message || e).slice(0, 120) }));
+    }
+    await sleep(rand(3500, 5500));
+
+    for (let i = 0; i < (this.cfg.scrollsPerRound ?? 22); i++) {
+      if (!this.running) return;
+      await page.mouse.move(420 + Math.floor(Math.random() * 180), 380 + Math.floor(Math.random() * 120)).catch(() => {});
+      await page.mouse.wheel(0, 2000 + Math.floor(Math.random() * 900));
+      await sleep(rand(2000, 4200));
+      if (i % 8 === 7) {
+        const ok = await this._checkLogin(page, false);
+        if (!ok) { this.needLogin = true; return 'needLogin'; }
+      }
+    }
+    await this._likeStep(page);
+    if (!this.running) return;
+
+    // keyword rotation
+    const kws = this.cfg.keywords || [];
+    for (let n = 0; n < (this.cfg.searchKeywordsPerRound ?? 2) && kws.length; n++) {
+      if (!this.running) return;
+      const kw = kws[this.store.nextKeywordIdx(kws.length)];
+      const f = n % 2 === 0 ? 'live' : 'top';
+      this.phase = 'search';
+      this.currentKeyword = kw;
+      this.changed();
+      this.log?.info('search', '关键词搜索', { kw, f });
+      await page
+        .goto(`https://x.com/search?q=${encodeURIComponent(kw)}&src=typed_query&f=${f}`, { waitUntil: 'domcontentloaded', timeout: 60000 })
+        .catch((e) => this.log?.warn('search', 'goto search failed', { err: String(e?.message || e).slice(0, 120) }));
+      await sleep(rand(4000, 6000));
+      const ok = await this._checkLogin(page, false);
+      if (!ok) { this.needLogin = true; return 'needLogin'; }
+      for (let i = 0; i < 3; i++) {
+        if (!this.running) return;
+        await page.mouse.wheel(0, 2000);
+        await sleep(rand(1800, 3200));
+      }
+      await this._likeStep(page);
+    }
+
+    this.store.bumpRounds();
+    const after = this.store.state.stats;
+    this.log?.info('engine', 'round done', {
+      tweets: after.tweetsScanned - before.tweetsScanned,
+      deals: after.dealsFound - before.dealsFound,
+      rejected: after.rejected - before.rejected,
+      channels: this.store.channels.size,
+      likeQueue: this.likeQueue.length,
+      likesToday: this.store.likesToday(),
+    });
+    this.phase = 'idle';
+    this.changed();
+  }
+
+  // ---- ingestion --------------------------------------------------------------
+
+  _ingest(tweets, meta) {
+    const via = meta.op === 'SearchTimeline' ? `search:${this.currentKeyword || ''}` : meta.op.startsWith('Home') ? 'home' : meta.op;
+    let created = 0;
+    for (const tw of tweets) {
+      const r = this.store.ingestTweet(tw, { via });
+      if (r.status === 'new' && r.createdIds?.length) {
+        created += r.createdIds.length;
+        let queued = false;
+        for (const id of r.createdIds) {
+          const ch = this.store.channels.get(id);
+          if (!ch || ch.likeState != null) continue;
+          if (tw.favorited) { ch.likeState = 'skipped:already-liked-on-x'; continue; }
+          if (!this.cfg.like?.enabled) continue;
+          if (queued) { ch.likeState = 'skipped:same-tweet'; continue; }
+          if (this.likeQueue.length >= 200) { ch.likeState = 'skipped:queue-full'; continue; }
+          ch.likeState = 'pending';
+          this.likeQueue.push({ tweetId: tw.id, tweetUrl: tw.tweetUrl, handle: tw.handle, channelId: ch.id, host: ch.host, queuedAt: Date.now() });
+          queued = true;
+          this.log?.info('like', '新渠道入点赞队列', { id: tw.id, host: ch.host });
+        }
+      }
+    }
+    if (created) this.changed();
+  }
+
+  // ---- likes ------------------------------------------------------------------
+
+  _likeGate(cand) {
+    const like = this.cfg.like || {};
+    if (!like.enabled) return 'disabled';
+    if (!this.running) return 'stopped';
+    const day = this.store.state.likes[todayStr()];
+    if ((day?.count || 0) >= (like.maxPerDay ?? 150)) return 'daily-cap';
+    if ((day?.ids || []).includes(cand.tweetId)) return 'already';
+    const ch = this.store.channels.get(cand.channelId);
+    if (ch && (ch.likeState === 'liked' || ch.sources?.some((s) => s.tweetId === cand.tweetId && s.liked))) return 'already';
+    if (Date.now() < (this.store.state.nextLikeAt || 0)) return 'wait';
+    return 'ok';
+  }
+
+  async _likeStep(page) {
+    const like = this.cfg.like || {};
+    if (!like.enabled) return;
+    while (this.likeQueue.length && this.running) {
+      const cand = this.likeQueue[0];
+      const gate = this._likeGate(cand);
+      if (gate === 'wait') return;
+      if (gate !== 'ok') {
+        this.likeQueue.shift();
+        this.store.setLikeState(cand.channelId, cand.tweetId, `skipped:${gate}`);
+        this.log?.info('like', '跳过点赞候选', { id: cand.tweetId, why: gate });
+        this.changed();
+        continue;
+      }
+      this.likeQueue.shift();
+      this.phase = 'like';
+      this.changed();
+      const res = await this._doLike(page, cand);
+      this.store.recordLike({ tweetId: cand.tweetId, ok: res, channelId: cand.channelId });
+      if (res === false) this.log?.warn('like', '点赞失败', { id: cand.tweetId, host: cand.host });
+      else this.log?.info('like', res === 'already' ? '该帖此前已赞' : '已点赞', { id: cand.tweetId, host: cand.host });
+      this.changed();
+      this.phase = 'idle';
+      return; // next like only after the interval, checked on the next step
+    }
+  }
+
+  async _doLike(page, cand) {
+    try {
+      await page.goto(`https://x.com/i/status/${cand.tweetId}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+      await sleep(rand(3200, 4800));
+      if (await page.$('[data-testid="unlike"]')) return 'already';
+      const btn = await page.$('[data-testid="like"]');
+      if (!btn) {
+        this.log?.warn('like', '未找到点赞按钮', { id: cand.tweetId });
+        return false;
+      }
+      await btn.click({ timeout: 5000 });
+      await page.waitForSelector('[data-testid="unlike"]', { timeout: 8000 });
+      return true;
+    } catch (e) {
+      this.log?.warn('like', '点赞动作异常', { id: cand.tweetId, err: String(e?.message || e).slice(0, 140) });
+      return false;
+    }
+  }
+}

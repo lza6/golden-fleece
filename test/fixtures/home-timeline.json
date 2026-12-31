@@ -1,0 +1,185 @@
+{
+  "data": {
+    "home": {
+      "home_timeline_urt": {
+        "instructions": [
+          {
+            "type": "TimelineAddEntries",
+            "entries": [
+              {
+                "entryId": "tweet-1001",
+                "content": {
+                  "entryType": "TimelineTimelineItem",
+                  "itemContent": {
+                    "itemType": "TimelineTweet",
+                    "tweet_results": {
+                      "result": {
+                        "__typename": "Tweet",
+                        "rest_id": "1001",
+                        "core": {
+                          "user_results": {
+                            "result": {
+                              "legacy": { "screen_name": "yangmao_hunter", "name": "羊毛猎手" },
+                              "is_blue_verified": true
+                            }
+                          }
+                        },
+                        "legacy": {
+                          "full_text": "🔥 Google AI Pro 学生版免费 1 年！领取地址 https://t.co/abc123 今晚24:00截止",
+                          "created_at": "Wed Dec 31 12:00:00 +0000 2026",
+                          "favorited": false,
+                          "favorite_count": 120,
+                          "retweet_count": 30,
+                          "reply_count": 5,
+                          "bookmark_count": 9,
+                          "entities": {
+                            "urls": [
+                              { "url": "https://t.co/abc123", "expanded_url": "https://one.google.com/ai?utm_source=x&utm_campaign=deal", "display_url": "one.google.com/ai" }
+                            ]
+                          }
+                        },
+                        "views": { "count": "12345" }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "entryId": "tweet-1002",
+                "content": {
+                  "entryType": "TimelineTimelineItem",
+                  "itemContent": {
+                    "itemType": "TimelineTweet",
+                    "tweet_results": {
+                      "result": {
+                        "__typename": "TweetWithVisibilityResults",
+                        "tweet": {
+                          "rest_id": "1002",
+                          "core": {
+                            "user_results": {
+                              "result": {
+                                "legacy": { "screen_name": "freeapi_daily", "name": "Free API Daily" }
+                              }
+                            }
+                          },
+                          "legacy": {
+                            "full_text": "腾讯云 CloudBase 免费额度：10 亿混元 Token + 10 万张生图，小程序成长计划，先到先得 https://t.co/xyz https://cloud.tencent.com/act/cloudbase",
+                            "created_at": "Wed Dec 31 09:30:00 +0000 2026",
+                            "favorited": true,
+                            "favorite_count": 88,
+                            "entities": {
+                              "urls": [
+                                { "url": "https://t.co/xyz", "expanded_url": "https://cloud.tencent.com/act/cloudbase?from=x#top", "display_url": "cloud.tencent.com/act/cloudbase" },
+                                { "url": "https://t.co/redundant", "expanded_url": "https://x.com/freeapi_daily/status/1002", "display_url": "x.com" }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "entryId": "tweet-1003",
+                "content": {
+                  "entryType": "TimelineTimelineItem",
+                  "itemContent": {
+                    "itemType": "TimelineTweet",
+                    "tweet_results": {
+                      "result": {
+                        "__typename": "Tweet",
+                        "rest_id": "1003",
+                        "core": {
+                          "user_results": {
+                            "result": {
+                              "legacy": { "screen_name": "longpost", "name": "长文作者" }
+                            }
+                          }
+                        },
+                        "legacy": {
+                          "full_text": "长文测试：整理了一份 2027 免费 API 额度清单，详细看正文…… https://t.co/long",
+                          "created_at": "Wed Dec 31 08:00:00 +0000 2026",
+                          "favorited": false,
+                          "entities": {
+                            "urls": [
+                              { "url": "https://t.co/long", "expanded_url": "https://example.dev/free-apis?utm_medium=social", "display_url": "example.dev/free-apis" }
+                            ]
+                          }
+                        },
+                        "note_tweet": {
+                          "note_tweet_results": {
+                            "result": {
+                              "text": "长文测试：整理了一份 2027 免费 API 额度清单。\n1. DeepSeek 开放平台新用户赠送额度 https://t.co/long\n2. 其他内容若干，免费领取截止 1 月 15 日。",
+                              "entity_set": {
+                                "urls": [
+                                  { "url": "https://t.co/long", "expanded_url": "https://example.dev/free-apis?utm_medium=social", "display_url": "example.dev/free-apis" }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "entryId": "tweet-1004-tombstone",
+                "content": {
+                  "entryType": "TimelineTimelineItem",
+                  "itemContent": {
+                    "itemType": "TimelineTweet",
+                    "tweet_results": { "result": { "__typename": "TweetTombstone", "tombstone": { "text": { "text": "此帖子不可用" } } } }
+                  }
+                }
+              },
+              {
+                "entryId": "cursor-top-1",
+                "content": { "entryType": "TimelineTimelineCursor", "value": "CURSOR_TOP_1", "cursorType": "Top" }
+              }
+            ]
+          },
+          {
+            "type": "TimelineAddEntries",
+            "entries": [
+              {
+                "entryId": "user-5555",
+                "content": {
+                  "entryType": "TimelineTimelineModule",
+                  "items": [
+                    {
+                      "item": {
+                        "itemContent": {
+                          "itemType": "TimelineTweet",
+                          "tweet_results": {
+                            "result": {
+                              "__typename": "Tweet",
+                              "rest_id": "1005",
+                              "core": {
+                                "user_results": {
+                                  "result": { "legacy": { "screen_name": "nested_item", "name": "嵌套模块" } }
+                                }
+                              },
+                              "legacy": {
+                                "full_text": "模块里嵌的免费 API 羊毛：https://t.co/nest https://nested.example.com/offer",
+                                "created_at": "Wed Dec 31 07:00:00 +0000 2026",
+                                "entities": {
+                                  "urls": [{ "url": "https://t.co/nest", "expanded_url": "https://nested.example.com/offer", "display_url": "nested.example.com/offer" }]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

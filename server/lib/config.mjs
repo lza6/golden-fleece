@@ -1,0 +1,50 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ROOT = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
+export const DATA_DIR = path.join(ROOT, 'data');
+export const LOG_DIR = path.join(ROOT, 'logs');
+export const PROFILE_DIR = path.join(ROOT, 'chrome-profile');
+
+export const DEFAULT_CONFIG = {
+  port: 43110,
+  autoStart: true,
+  scrollsPerRound: 22,
+  searchKeywordsPerRound: 2,
+  roundGapSec: 30,
+  keywords: ['羊毛', '免费 API', '免费额度', '白嫖', 'DeepSeek 免费', '免费 VPS', '学生 免费'],
+  interests: ['api', 'token', '额度', 'deepseek', 'claude', 'openai', 'gpt', 'gemini', '大模型', 'llm', '算力', 'vps', '云', 'free', '免费', 'server', 'gpu'],
+  dealKeywords: [
+    '羊毛', '白嫖', '免费', '免费额度', '免费领', '限免', '领取', '赠送', '额度', '试用',
+    '兑换码', '优惠码', '优惠', '学生', '教育', '补贴', '抵扣', '代金券', '抽奖', '福利',
+    '免费试用', '免费版', '免费使用', '截止', '最后一天', '限时',
+    'free', 'giveaway', 'free tier', 'credits', 'coupon', 'voucher', 'trial', 'promo',
+  ],
+  dealThreshold: 3,
+  like: { enabled: true, minIntervalSec: 60, maxIntervalSec: 150, maxPerDay: 150 },
+  maxChannels: 5000,
+  logKeepDays: 7,
+  cdpPorts: [9222, 9223, 9333, 9444],
+};
+
+export function loadConfig(dataDir = DATA_DIR) {
+  let saved = {};
+  try {
+    saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'config.json'), 'utf8'));
+  } catch {
+    /* first run */
+  }
+  const cfg = { ...DEFAULT_CONFIG, ...saved };
+  cfg.like = { ...DEFAULT_CONFIG.like, ...(saved.like || {}) };
+  if (!Array.isArray(cfg.keywords)) cfg.keywords = DEFAULT_CONFIG.keywords;
+  if (!Array.isArray(cfg.interests)) cfg.interests = DEFAULT_CONFIG.interests;
+  if (!Array.isArray(cfg.dealKeywords)) cfg.dealKeywords = DEFAULT_CONFIG.dealKeywords;
+  return cfg;
+}
+
+export function saveConfig(cfg, dataDir = DATA_DIR) {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const editable = { keywords: cfg.keywords, interests: cfg.interests, like: cfg.like };
+  fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify(editable, null, 2));
+}

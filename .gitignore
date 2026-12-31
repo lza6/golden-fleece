@@ -1,0 +1,38 @@
+# runtime state
+node_modules/
+data/
+logs/
+chrome-profile/
+runtime/
+scratch/
+*.log
+
+# build intermediates (docs/ holds the built landing page and IS committed)
+site/dist/
+site/ssr/
+
+# local agent tooling / scaffolding (not part of the product)
+.100x/
+.beads/
+.dolt/
+.agents/
+.claude/
+.codex/
+.cline/
+.codebuddy/
+.continue/
+.junie/
+.kiro/
+.code-review-graph/
+.codegraph/
+.impeccable/
+graft/
+skills-lock.json
+DESIGN.md
+PRODUCT.md
+AGENTS.md
+CLAUDE.md
+.ignore
+.mcp.json
+opencode.json
+.beads-credential-key

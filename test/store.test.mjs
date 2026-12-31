@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Store } from '../server/lib/store.mjs';
+import { DEFAULT_CONFIG } from '../server/lib/config.mjs';
+import { canonicalizeUrl, channelIdFromCanonical } from '../server/lib/deals.mjs';
+
+const cfg = { ...DEFAULT_CONFIG, maxChannels: 3 };
+
+function tmpDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'gf-store-'));
+}
+
+function dealTweet(id, url, extra = {}) {
+  return {
+    id,
+    handle: 'hunter',
+    name: '猎手',
+    text: `免费 API 额度领取 ${url}`,
+    createdAt: 'Wed Dec 31 12:00:00 +0000 2026',
+    tweetUrl: `https://x.com/hunter/status/${id}`,
+    urls: [{ url: 'https://t.co/x', expandedUrl: url, displayUrl: '' }],
+    favorited: false,
+    metrics: {},
+    ...extra,
+  };
+}
+
+test('ingest: deal tweet creates a channel; noise tweet is rejected', () => {
+  const dir = tmpDir();
+  const store = new Store(dir, cfg, null);
+  const r1 = store.ingestTweet(dealTweet('1', 'https://promo.example.com/deal?utm_source=x'), { via: 'home' });
+  assert.equal(r1.status, 'new');
+  assert.equal(r1.channels.length, 1);
+  assert.equal(r1.createdIds.length, 1);
+  assert.equal(r1.channels[0].host, 'promo.example.com');
+  assert.equal(r1.channels[0].canonicalUrl, 'https://promo.example.com/deal');
+
+  const noise = { ...dealTweet('2', 'https://photos.example.org/p'), text: '今天天气不错 https://photos.example.org/p' };
+  const r2 = store.ingestTweet(noise, { via: 'home' });
+  assert.equal(r2.status, 'rejected');
+  assert.equal(store.channels.size, 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('ingest: same tweet twice is skipped (idempotent)', () => {
+  const dir = tmpDir();
+  const store = new Store(dir, cfg, null);
+  const tw = dealTweet('10', 'https://promo.example.com/a');
+  assert.equal(store.ingestTweet(tw).status, 'new');
+  assert.equal(store.ingestTweet(tw).status, 'skip');
+  assert.equal(store.channels.size, 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('dedupe: same URL in two tweets → one channel, two sources', () => {
+  const dir = tmpDir();
+  const store = new Store(dir, cfg, null);
+  store.ingestTweet(dealTweet('20', 'https://promo.example.com/deal'));
+  const r = store.ingestTweet(dealTweet('21', 'https://www.promo.example.com/deal/?utm_source=twitter#x'));
+  assert.equal(r.status, 'merged');
+  assert.equal(store.channels.size, 1);
+  const ch = [...store.channels.values()][0];
+  assert.equal(ch.sources.length, 2);
+  assert.deepEqual(ch.sources.map((s) => s.tweetId).sort(), ['20', '21']);
+  assert.equal(ch.id, channelIdFromCanonical(canonicalizeUrl('https://promo.example.com/deal')));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('read state flips and persists across reload', () => {
+  const dir = tmpDir();
+  let store = new Store(dir, cfg, null);
+  store.ingestTweet(dealTweet('30', 'https://promo.example.com/read-test'));
+  const ch = [...store.channels.values()][0];
+  assert.equal(ch.read, false);
+  store.markRead(ch.id, true);
+  store.flush();
+  store = new Store(dir, cfg, null);
+  assert.equal(store.channels.get(ch.id).read, true);
+  assert.ok(store.channels.get(ch.id).readAt);
+  store.markRead(ch.id, false);
+  assert.equal(store.channels.get(ch.id).read, false);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('eviction keeps the store bounded and prefers oldest read channels', () => {
+  const dir = tmpDir();
+  const store = new Store(dir, { ...cfg, maxChannels: 2 }, null);
+  store.ingestTweet(dealTweet('40', 'https://a.example.com/one'));
+  store.ingestTweet(dealTweet('41', 'https://b.example.com/two'));
+  const first = [...store.channels.values()][0];
+  store.markRead(first.id, true);
+  // third channel pushes over the cap of 2 → the read one goes
+  store.ingestTweet(dealTweet('42', 'https://c.example.com/three'));
+  assert.equal(store.channels.size, 2);
+  assert.ok(!store.channels.has(first.id), 'oldest read channel should be evicted');
+  const archived = fs.readdirSync(path.join(dir, 'archive'));
+  assert.equal(archived.length, 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('like ledger: records once per tweet and enforces daily count', () => {
+  const dir = tmpDir();
+  const store = new Store(dir, cfg, null);
+  store.ingestTweet(dealTweet('50', 'https://d.example.com/five'));
+  const ch = [...store.channels.values()][0];
+  store.recordLike({ tweetId: '50', ok: true, channelId: ch.id });
+  store.recordLike({ tweetId: '50', ok: true, channelId: ch.id }); // duplicate ignored
+  assert.equal(store.likesToday(), 1);
+  assert.equal(ch.likeState, 'liked');
+  assert.ok(store.state.nextLikeAt > store.state.lastLikeAt);
+  // failed like must not consume quota
+  store.recordLike({ tweetId: '51', ok: false, channelId: 'nope' });
+  assert.equal(store.likesToday(), 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
