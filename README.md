@@ -136,10 +136,10 @@ docs/                   落地页构建产物（GitHub Pages 直接托管）
 ## 测试
 
 ```bash
-npm test        # node --test "test/*.test.mjs"：28 用例
+npm test        # node --test：43 用例（28 单测 + 15 性质台账）
 ```
 
-覆盖：GraphQL 解析（三种 tweet 形态 + note_tweet + 墓碑 + 引用/转推不重复提取）、URL 规范化幂等与变体合并（含参数顺序、twitter.com 旧域名、非 URL 跳转参数）、去重/来源合并/已读持久化/容量淘汰、点赞闸门（间隔/日上限/已赞/开关）、字面量渠道 id 稳定、真实抓包 fixture（35 条推文）回归。
+覆盖：单测 28 项 + verify/ 性质台账 15 项（sampled）；覆盖：GraphQL 解析（三种 tweet 形态 + note_tweet + 墓碑 + 引用/转推不重复提取）、URL 规范化幂等与变体合并（含参数顺序、twitter.com 旧域名、非 URL 跳转参数）、去重/来源合并/已读持久化/容量淘汰、点赞闸门（间隔/日上限/已赞/开关）、字面量渠道 id 稳定、真实抓包 fixture（35 条推文）回归。
 
 ## 数据与隐私
 

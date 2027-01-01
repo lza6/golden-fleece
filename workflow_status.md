@@ -1,0 +1,76 @@
+# workflow_status.md — 金羊毛 GoldenFleece 主控编排台账
+
+更新时间：2027-01-01（v0.1.1 + 四类验收 + 100x 收尾轮）
+执行环境：Windows 10 / Node v24.22.3 / Chrome 159.0.8154.113 / 仓库 `Desktop/自动羊毛/golden-fleece`（lza6/golden-fleece）
+
+## 0. 技能检查记录
+
+| 检查项 | 结果 |
+|---|---|
+| 项目内 skills（`.claude/skills/`） | 有 vue/vite/threejs/seo/frontend-design 等；本轮未新增安装 |
+| 100x skill 套件 | 已装（`~/.claude/skills/100x*`，CLI `~/.local/bin/100x`），本轮使用：verify/review-call/triage/shots/finish |
+| four-track-acceptance skill | 已装并执行（`~/.claude/skills/four-track-acceptance`） |
+| 项目规则文件 | `CLAUDE.md`（用户全局+项目）、`AGENTS.md`、`README.md`、`.100x/project.md` |
+| 记忆 | ICM：`context-golden-fleece`、`errors-resolved`（v20 cookie 墙）、memoir `golden-fleece`（6 概念）；auto-memory 见 MEMORY.md |
+| 新增依赖 | 无（复用 playwright-core / vue / vite / three 既有依赖） |
+
+## 1. 需求追踪矩阵
+
+| 需求（来源） | 实现位置 | 状态 | 证据 |
+|---|---|---|---|
+| 推荐流 7×24 抓取（被动截获 GraphQL） | `server/engine/capture.mjs`+`parser.mjs`+`loop.mjs` | ✅ 闭环 | 真机 35 条/屏；fixture `test/fixtures/real-home-timeline.json`；单测 28 |
+| 羊毛判定 + 官网链接提取 | `server/lib/deals.mjs` | ✅ 闭环 | verify 行 dedupe-invariants；真机 4000+ 渠道 |
+| URL 规范化去重（同 URL 一张卡、来源合并） | `server/lib/deals.mjs` + `store.mjs` | ✅ 闭环 | verify 行 store-contract；`test/deals.test.mjs` 10 项 |
+| 关键词轮搜（可编辑、Top/Latest 轮换） | `loop.mjs` + 设置抽屉 `web/src/App.vue` | ✅ 闭环 | 真机轮换；ui-acceptance settings-save |
+| 节制点赞（新渠道命中、60–150s、日上限 150） | `loop.mjs` `_likeGate/_likeStep` + `store.recordLike` | ✅ 闭环 | verify 行 like-gate-preconditions；真机 112 赞/日 |
+| 实时看板（SSE 增量、筛选、搜索、一键复制、已读变色） | `web/src/App.vue` + `server/main.mjs` | ✅ 闭环 | ui-acceptance 25 项；sse-delta 检查；shots 0 broken |
+| 账号识别 + 账号管理 | `loop.mjs _readAccount/logout` + 账号 drawer | ✅ 闭环 | 真机 听风 @DaRlgL7QcZ42165；ui-acceptance account-drawer |
+| 启动器（VBS 静默、自动装依赖、便携 Node） | `金羊毛.vbs`/`bootstrap.ps1`/`launch.mjs`/`stop.ps1` | ✅ 闭环（便携 Node 分支静态确认） | e2e.json；launch.log |
+| 日志黑匣子 + 有界存储 | `logger.mjs`/`store.mjs` | ✅ 闭环 | ui-acceptance logs；store 淘汰测试 |
+| 开源发布（README/topics/release/Pages） | GitHub | ✅ 闭环 | v0.1.0/v0.1.1 release；Pages 200 |
+| 落地页（Vue3+Three.js+SEO） | `site/` → `docs/` | ✅ 闭环（线上已验证 200） | pages check；shots |
+| 真实 E2E / 真实调用 / UI 截图 / 独立复审 | evidence/* | ✅ 达标 | 见 §3 |
+| 100x 正式收尾（verify 台账/polish/judge/finish） | `.100x/` + `verify/` | 🔄 本轮推进 | 见 §4 |
+
+## 2. 任务拆解与状态（本轮）
+
+| ID | 任务 | 角色 | 状态 | 证据 |
+|---|---|---|---|---|
+| T1 | 基线侦察（git/运行态/Pages/100x 缺口） | 主控 | Done | 会话记录：live 4083 渠道；Pages 200 |
+| T2 | 100x 判官 round1（独立 subagent opus） | reviewer(subagent) | Doing→见 §4 | `.100x/review/findings.md` |
+| T3 | verify 性质台账（4 行 15 项 + mutate 120 注入） | 主控 | Done | `verify/ledger.tsv`、`verify/red/`、`verify/mutation/` |
+| T4 | must-not-break（properties） | 主控 | Done | `100x finish --check --stage must-not-break` → ready for the review |
+| T5 | 100x shots 最终矩阵（修 280px broken） | 主控 | Done | `.100x/shots/final/matrix.md`：15×15=55329 元素，0 broken |
+| T6 | 压测（HTTP/SSE/ingest/parser） | 主控 | Done | `evidence/bench.json` |
+| T7 | 文档同步（CHANGELOG/policy/test_ledger/本文件/README 28 项） | 主控 | Done | 各文件 |
+| T8 | asks 5 条证据补可查指针 | 主控 | Done | `.100x/project.md`；`100x prompt check` ok |
+| T9 | 判官 findings triage + 修复 + 复验 | 主控 | 待 T2 | `.100x/review/triage.md` |
+| T10 | 100x finish（REPORT + registry） | 主控 | 待 T9 | `.100x/REPORT.md` |
+| T11 | 提交推送 + tag + release（v0.1.2 如需） | 主控 | 待 T9 | git |
+
+并行机会：T2（判官）与 T3-T8 相互独立，已并行；T9 依赖 T2，串行。
+
+## 3. 真实验证结果（本轮前已完成，证据在 evidence/）
+
+- 单测 `node --test "test/*.test.mjs"`：**28/28**（Node 24.22.3）
+- verify 性质：`node verify/run.mjs` **15/15**，ledger 4 行 holds
+- 真实调用：**20/20**（含 bad-json→400、GET /api/control→405、evil-origin→403、burst 20）
+- UI 按钮级：**25/25**；100x shots：**0 broken / 55329 元素**
+- E2E：**10/10**（VBS 停/启、clone 空实例、状态恢复）
+- 压测（本机 127.0.0.1）：
+  - `GET /api/logs?limit=50`：2586 QPS，p50 2ms，p95 11.6ms，p99 17.9ms，0 err
+  - `GET /api/logs` conc16：2740 QPS，p95 10.2ms
+  - `GET /api/state`（5MB+ 全量）：7 QPS，p50 261ms，p95/99 758ms（2 并发，0 err）
+  - `POST /api/read` 切换：3704 QPS，p95 3.1ms
+  - SSE 30 并发 × 9.8s：120 帧，全部存活
+  - ingest：3000 条 159ms = **18868 ops/s**，heap +5.3MB；parser：**0.39ms/屏**（35 条）
+
+## 4. 独立审查记录
+
+- R1（上一轮）：claude -p 分块复审 22 块完成 14 块 → 2 个真 P1（原子写盘、engine 页关闭复活）+ 若干 P2/P3 已修（commit 54ee6f6）。8 块因本地网关超时未完成（诚实 partial）。
+- R2（本轮）：100x 官方判官 subagent（opus/effort max，round 1/5，lens=code）→ 见 `.100x/review/findings.md`；triage 记录在 `.100x/review/triage.md`。
+
+## 5. 阻塞/风险
+
+- 无阻塞。
+- 风险：登录态依赖用户自有 X 会话；X 改版会改 GraphQL schema（fixture 回归护栏 + 解析器容错）；单机单账号。

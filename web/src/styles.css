@@ -182,7 +182,7 @@ main { max-width: 940px; margin: 0 auto; padding: 18px 16px 120px; }
 }
 .host-info { min-width: 0; flex: 1; }
 .host-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.host-name { font-weight: 700; font-size: 15px; color: var(--gold-strong); }
+.host-name { font-weight: 700; font-size: 15px; color: var(--gold-strong); overflow-wrap: anywhere; min-width: 0; }
 .host-path { font-size: 12px; color: var(--faint); font-family: ui-monospace, "Cascadia Code", Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .card-meta-right { display: flex; align-items: center; gap: 6px; flex: none; }
 .score {

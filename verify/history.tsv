@@ -1,0 +1,40 @@
+ts	id	event	commit	hash	note	result
+2027-01-01T05:43:51Z	dedupe-invariants	add	54ee6f6	d6b5212899756340	canonicalizeUrl 幂等；同一资源的所有 URL 变体（含参数顺序）归并为唯一 12-hex 渠道 id；externalLinks 只产出 http(s) 外链	unchecked
+2027-01-01T05:43:51Z	store-contract	add	54ee6f6	efac71a3808da944	同 URL 只建一张卡且重复 ingest 幂等（来源合并去重）；已读跨 reload 不丢；渠道数不超 maxChannels；失败点赞不占额度	unchecked
+2027-01-01T05:43:51Z	like-gate-preconditions	add	54ee6f6	dfa80a2e59767b26	点赞只允许在 running+enabled+未赞+未达日上限+已过 nextLikeAt 时放行；每条推文最多一个入队候选；已收藏/非羊毛帖不入队	unchecked
+2027-01-01T05:43:52Z	dedupe-invariants	run	54ee6f6	d6b5212899756340	exit 0, 3.5 s	holds
+2027-01-01T05:43:55Z	store-contract	run	54ee6f6	efac71a3808da944	exit 0, 3.5 s	holds
+2027-01-01T05:43:59Z	like-gate-preconditions	run	54ee6f6	dfa80a2e59767b26	exit 0, 3.6 s	holds
+2027-01-01T05:46:51Z	dedupe-invariants	amend	54ee6f6	d6b5212899756340	was {"property":"canonicalizeUrl 幂等；同一资源的所有 URL 变体（含参数顺序）归并为唯一 12-hex 渠道 id；externalLinks 只产出 http(s) 外链","covers":"server/lib/deals.mjs","command":"node --test verify/properties.test.mjs > .100x/must-not-break/properties.txt 2>&1","level":"sampled"} evidence: command must also run in the git-only mutation copy where .100x is absent	unchecked
+2027-01-01T05:46:51Z	store-contract	amend	54ee6f6	efac71a3808da944	was {"property":"同 URL 只建一张卡且重复 ingest 幂等（来源合并去重）；已读跨 reload 不丢；渠道数不超 maxChannels；失败点赞不占额度","covers":"server/lib/store.mjs","command":"node --test verify/properties.test.mjs > .100x/must-not-break/properties.txt 2>&1","level":"sampled"} evidence: command must also run in the git-only mutation copy where .100x is absent	unchecked
+2027-01-01T05:46:52Z	like-gate-preconditions	amend	54ee6f6	dfa80a2e59767b26	was {"property":"点赞只允许在 running+enabled+未赞+未达日上限+已过 nextLikeAt 时放行；每条推文最多一个入队候选；已收藏/非羊毛帖不入队","covers":"server/engine/loop.mjs","command":"node --test verify/properties.test.mjs > .100x/must-not-break/properties.txt 2>&1","level":"sampled"} evidence: command must also run in the git-only mutation copy where .100x is absent	unchecked
+2027-01-01T05:46:53Z	dedupe-invariants	run	54ee6f6	d6b5212899756340	exit 0, 3.2 s	holds
+2027-01-01T05:46:56Z	store-contract	run	54ee6f6	efac71a3808da944	exit 0, 3.4 s	holds
+2027-01-01T05:46:59Z	like-gate-preconditions	run	54ee6f6	dfa80a2e59767b26	exit 0, 3.2 s	holds
+2027-01-01T05:50:05Z	dedupe-invariants	mutate	54ee6f6	d6b5212899756340	killed 8, survived 22, invalid 0. 30 planted of 145 possible, seed 1. Report in verify/mutation/dedupe-invariants.txt	killed 8 of 30
+2027-01-01T05:51:40Z	store-contract	mutate	54ee6f6	efac71a3808da944	killed 7, survived 23, invalid 0. 30 planted of 253 possible, seed 1. Report in verify/mutation/store-contract.txt	killed 7 of 30
+2027-01-01T05:53:30Z	like-gate-preconditions	mutate	54ee6f6	dfa80a2e59767b26	killed 2, survived 28, invalid 0. 30 planted of 662 possible, seed 1. Report in verify/mutation/like-gate-preconditions.txt	killed 2 of 30
+2027-01-01T05:58:07Z	parser-extraction	add	54ee6f6	8428912e237ae290	extractTweets：只提取顶层 timeline tweet（墓碑跳过、wrapper 解包、note_tweet 取全文、引用/转推嵌套不单列）；clampStr 按码点截断不切半 emoji	unchecked
+2027-01-01T05:58:09Z	store-contract	amend	54ee6f6	ae3e7f4ec268a031	was {"property":"同 URL 只建一张卡且重复 ingest 幂等（来源合并去重）；已读跨 reload 不丢；渠道数不超 maxChannels；失败点赞不占额度","covers":"server/lib/store.mjs","command":"node verify/run.mjs","level":"sampled"} evidence: also cover clampStr (server/lib/util.mjs) checked in properties.test.mjs	unchecked
+2027-01-01T06:02:51Z	dedupe-invariants	run	54ee6f6	d6b5212899756340	exit 0, 3.4 s	holds
+2027-01-01T06:02:54Z	store-contract	run	54ee6f6	ae3e7f4ec268a031	exit 0, 3.2 s	holds
+2027-01-01T06:02:58Z	like-gate-preconditions	run	54ee6f6	dfa80a2e59767b26	exit 0, 3.5 s	holds
+2027-01-01T06:03:01Z	parser-extraction	run	54ee6f6	8428912e237ae290	exit 0, 3.4 s	holds
+2027-01-01T06:05:41Z	parser-extraction	mutate	54ee6f6	8428912e237ae290	killed 10, survived 20, invalid 0. 30 planted of 186 possible, seed 1. Report in verify/mutation/parser-extraction.txt	killed 10 of 30
+2027-01-01T06:05:41Z	waived-docs-assets-index-cc1-sptb-js	waive	54ee6f6		Vite 构建产物（生成文件），源码在 site/ 与 web/	waived
+2027-01-01T06:05:41Z	waived-docs-assets-three-dyvrp8yq-js	waive	54ee6f6		Vite 构建产物（生成文件），源码在 site/ 与 web/	waived
+2027-01-01T06:05:41Z	waived-docs-assets-three-hero-dhp8doip-js	waive	54ee6f6		Vite 构建产物（生成文件），源码在 site/ 与 web/	waived
+2027-01-01T06:05:42Z	waived-web-src-main-js	waive	54ee6f6		前端挂载/预渲染/Three.js 视觉动画胶水，无独立逻辑；界面行为由 evidence/ui-acceptance.json 截图验收覆盖	waived
+2027-01-01T06:05:42Z	waived-site-src-main-js	waive	54ee6f6		前端挂载/预渲染/Three.js 视觉动画胶水，无独立逻辑；界面行为由 evidence/ui-acceptance.json 截图验收覆盖	waived
+2027-01-01T06:05:42Z	waived-site-src-entry-server-js	waive	54ee6f6		前端挂载/预渲染/Three.js 视觉动画胶水，无独立逻辑；界面行为由 evidence/ui-acceptance.json 截图验收覆盖	waived
+2027-01-01T06:05:42Z	waived-site-prerender-mjs	waive	54ee6f6		前端挂载/预渲染/Three.js 视觉动画胶水，无独立逻辑；界面行为由 evidence/ui-acceptance.json 截图验收覆盖	waived
+2027-01-01T06:05:42Z	waived-site-src-three-hero-js	waive	54ee6f6		前端挂载/预渲染/Three.js 视觉动画胶水，无独立逻辑；界面行为由 evidence/ui-acceptance.json 截图验收覆盖	waived
+2027-01-01T06:05:42Z	waived-server-engine-browser-mjs	waive	54ee6f6		Chrome 进程/窗口与响应监听胶水（OS/网络边界）；行为由 e2e.json 真机重启周期与 realcalls 验证	waived
+2027-01-01T06:05:42Z	waived-server-engine-capture-mjs	waive	54ee6f6		Chrome 进程/窗口与响应监听胶水（OS/网络边界）；行为由 e2e.json 真机重启周期与 realcalls 验证	waived
+2027-01-01T06:05:42Z	waived-server-main-mjs	waive	54ee6f6		HTTP 路由/SSE 编排层；状态码与端点行为由 realcalls.json 20/20 矩阵实测覆盖	waived
+2027-01-01T06:05:43Z	waived-server-lib-config-mjs	waive	54ee6f6		常量默认值 / 日志落盘 / HTML 快照模板，均无分支状态可提取	waived
+2027-01-01T06:05:43Z	waived-server-lib-logger-mjs	waive	54ee6f6		常量默认值 / 日志落盘 / HTML 快照模板，均无分支状态可提取	waived
+2027-01-01T06:05:43Z	waived-server-lib-export-mjs	waive	54ee6f6		常量默认值 / 日志落盘 / HTML 快照模板，均无分支状态可提取	waived
+2027-01-01T06:05:43Z	waived-scripts-launch-mjs	waive	54ee6f6		启动器 spawn 胶水，由 bootstrap 实跑与 e2e.json 验证	waived
+2027-01-01T06:07:23Z	store-contract	amend	54ee6f6	d4c89681ede727f2	was {"property":"同 URL 只建一张卡且重复 ingest 幂等（来源合并去重）；已读跨 reload 不丢；渠道数不超 maxChannels；失败点赞不占额度","covers":"server/lib/util.mjs","command":"node verify/run.mjs","level":"sampled"} evidence: covers = store.mjs + util.mjs (clampStr)	unchecked
+2027-01-01T06:07:23Z	store-contract	run	54ee6f6	d4c89681ede727f2	exit 0, 3 s	holds

@@ -1,0 +1,69 @@
+$ node verify/run.mjs
+mutate parser-extraction
+files server/lib/parser.mjs
+planted 30 of 186 possible edits (sampled, seed 1, at most 30).
+killed    10. The check failed on a planted defect.
+survived  20. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     10 of 30 caught of the defects that ran, 33.3%.
+
+survivors. Each is a defect the check did not notice.
+  server/lib/parser.mjs:6  word: 'HomeLatestTimeline' becomes 'TweetDetail'
+  server/lib/parser.mjs:9  word: 'UserTweets' becomes 'HomeLatestTimeline'
+  server/lib/parser.mjs:9  word: 'UserTweets' becomes 'UserTweetsAndReplies'
+  server/lib/parser.mjs:10  word: 'UserTweetsAndReplies' becomes 'TweetDetail'
+  server/lib/parser.mjs:11  word: 'ListLatestTweetsTimeline' becomes 'SearchTimeline'
+  server/lib/parser.mjs:11  word: 'ListLatestTweetsTimeline' becomes 'UserTweets'
+  server/lib/parser.mjs:11  word: 'ListLatestTweetsTimeline' becomes 'UserTweetsAndReplies'
+  server/lib/parser.mjs:24  logic: || becomes &&
+  server/lib/parser.mjs:35  word: 'TweetTombstone' becomes 'TweetDetail'
+  server/lib/parser.mjs:35  word: 'TweetTombstone' becomes 'UserTweets'
+  server/lib/parser.mjs:38  operand: delete || !t.legacy
+  server/lib/parser.mjs:48  logic: || becomes &&
+  server/lib/parser.mjs:76  number: 0 becomes 1
+  server/lib/parser.mjs:100  word: 'tweet_results' becomes 'HomeTimeline'
+  server/lib/parser.mjs:100  word: 'retweeted_status_result' becomes 'SearchTimeline'
+  server/lib/parser.mjs:100  word: 'quoted_status_result' becomes 'UserTweetsAndReplies'
+  server/lib/parser.mjs:112  operand: delete o.__typename &&
+  server/lib/parser.mjs:112  operand: delete && typeof o.rest_id !== 'undefined'
+  server/lib/parser.mjs:112  word: 'undefined' becomes 'UserTweets'
+  server/lib/parser.mjs:117  operand: delete && typeof v === 'object'
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  survived  server/lib/parser.mjs:6  word: 'HomeLatestTimeline' becomes 'TweetDetail'
+  survived  server/lib/parser.mjs:9  word: 'UserTweets' becomes 'HomeLatestTimeline'
+  survived  server/lib/parser.mjs:9  word: 'UserTweets' becomes 'UserTweetsAndReplies'
+  survived  server/lib/parser.mjs:10  word: 'UserTweetsAndReplies' becomes 'TweetDetail'
+  survived  server/lib/parser.mjs:11  word: 'ListLatestTweetsTimeline' becomes 'SearchTimeline'
+  survived  server/lib/parser.mjs:11  word: 'ListLatestTweetsTimeline' becomes 'UserTweets'
+  survived  server/lib/parser.mjs:11  word: 'ListLatestTweetsTimeline' becomes 'UserTweetsAndReplies'
+  survived  server/lib/parser.mjs:24  logic: || becomes &&
+  killed    server/lib/parser.mjs:34  condition: !r || typeof r !== 'object' becomes true. exit 1
+  killed    server/lib/parser.mjs:34  word: 'object' becomes 'SearchTimeline'. exit 1
+  killed    server/lib/parser.mjs:34  word: 'object' becomes 'UserTweetsAndReplies'. exit 1
+  survived  server/lib/parser.mjs:35  word: 'TweetTombstone' becomes 'TweetDetail'
+  survived  server/lib/parser.mjs:35  word: 'TweetTombstone' becomes 'UserTweets'
+  killed    server/lib/parser.mjs:37  compare: === becomes !==. exit 1
+  killed    server/lib/parser.mjs:37  word: 'object' becomes 'SearchTimeline'. exit 1
+  survived  server/lib/parser.mjs:38  operand: delete || !t.legacy
+  survived  server/lib/parser.mjs:48  logic: || becomes &&
+  survived  server/lib/parser.mjs:76  number: 0 becomes 1
+  survived  server/lib/parser.mjs:100  word: 'tweet_results' becomes 'HomeTimeline'
+  survived  server/lib/parser.mjs:100  word: 'retweeted_status_result' becomes 'SearchTimeline'
+  survived  server/lib/parser.mjs:100  word: 'quoted_status_result' becomes 'UserTweetsAndReplies'
+  killed    server/lib/parser.mjs:103  word: 'object' becomes 'HomeLatestTimeline'. exit 1
+  killed    server/lib/parser.mjs:103  word: 'object' becomes 'UserTweets'. exit 1
+  killed    server/lib/parser.mjs:104  condition: Array.isArray(o) becomes true. exit 1
+  killed    server/lib/parser.mjs:108  condition: o.tweet_results && typeof o.tweet_results === 'object' becomes false. exit 1
+  killed    server/lib/parser.mjs:108  compare: === becomes !==. exit 1
+  survived  server/lib/parser.mjs:112  operand: delete o.__typename &&
+  survived  server/lib/parser.mjs:112  operand: delete && typeof o.rest_id !== 'undefined'
+  survived  server/lib/parser.mjs:112  word: 'undefined' becomes 'UserTweets'
+  survived  server/lib/parser.mjs:117  operand: delete && typeof v === 'object'

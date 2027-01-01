@@ -1,0 +1,48 @@
+# made by 100x verify mutate
+# command: node verify/run.mjs
+# defect: server/lib/deals.mjs:21 condition: /(^|\.)google\.[a-z.]+$/.test(host) && u.pathname === '/url' becomes false
+# exit: 1
+# digest: 1d3d5b43c1da1374
+FAIL  dedupe-invariants. a planted defect made the check fail at server/lib/deals.mjs:21: condition: /(^|\.)google\.[a-z.]+$/.test(host) && u.pathname === '/url' becomes false (exit 1)
+✔ invariant: canonicalizeUrl is idempotent on every sample (1.7537ms)
+✔ invariant: channel id is a 12-hex content hash (0.9042ms)
+✖ invariant: URL variants of one resource share a single channel id (1.1185ms)
+✔ invariant: query-param order never splits a channel (0.2531ms)
+✔ invariant: externalLinks never yields x/twitter/twimg hosts or non-http schemes (0.3048ms)
+✔ postcondition: ingest of a new URL creates exactly one channel; repeat ingest is idempotent (2.9531ms)
+✔ postcondition: read state survives a full store reload; unread state too (10.7191ms)
+✔ invariant: store size never exceeds maxChannels after a burst of deals (5.3141ms)
+✔ postcondition: a failed like never consumes daily quota; a duplicate like counts once (0.9969ms)
+✔ precondition: like allowed only when running, enabled, not liked, under cap, past nextLikeAt (1.2266ms)
+✔ precondition: at most one like candidate per tweet; favorites and non-deals never queue (0.8567ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 10
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2870.5374
+
+✖ failing tests:
+
+test at verify\properties.test.mjs:43:1
+✖ invariant: URL variants of one resource share a single channel id (1.1185ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  2 !== 1
+  
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:51:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 2,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

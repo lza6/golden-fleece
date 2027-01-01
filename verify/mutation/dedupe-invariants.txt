@@ -1,0 +1,71 @@
+$ node verify/run.mjs
+mutate dedupe-invariants
+files server/lib/deals.mjs
+planted 30 of 145 possible edits (sampled, seed 1, at most 30).
+killed    8. The check failed on a planted defect.
+survived  22. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     8 of 30 caught of the defects that ran, 26.7%.
+
+survivors. Each is a defect the check did not notice.
+  server/lib/deals.mjs:21  operand: delete /(^|\.)google\.[a-z.]+$/.test(host) &&
+  server/lib/deals.mjs:22  word: 'url' becomes 'u'
+  server/lib/deals.mjs:23  operand: delete q &&
+  server/lib/deals.mjs:26  word: 'u' becomes 'url'
+  server/lib/deals.mjs:27  logic: && becomes ||
+  server/lib/deals.mjs:29  condition: host === 'www.youtube.com' && u.pathname === '/redirect' becomes false
+  server/lib/deals.mjs:29  operand: delete host === 'www.youtube.com' &&
+  server/lib/deals.mjs:29  logic: && becomes ||
+  server/lib/deals.mjs:30  word: 'q' becomes 'url'
+  server/lib/deals.mjs:30  word: 'q' becomes 'u'
+  server/lib/deals.mjs:31  operand: delete && /^https?:\/\//i.test(q)
+  server/lib/deals.mjs:31  logic: && becomes ||
+  server/lib/deals.mjs:46  condition: u.protocol === 'http:' becomes true
+  server/lib/deals.mjs:60  condition: out.endsWith('/') && new URL(out).pathname !== '/' becomes false
+  server/lib/deals.mjs:82  logic: || becomes &&
+  server/lib/deals.mjs:83  number: 64 becomes 65
+  server/lib/deals.mjs:83  number: 0 becomes 1
+  server/lib/deals.mjs:95  condition: kw && lower.includes(kw.toLowerCase()) becomes true
+  server/lib/deals.mjs:97  number: 2 becomes 3
+  server/lib/deals.mjs:101  condition: kw && lower.includes(kw.toLowerCase()) becomes true
+  server/lib/deals.mjs:127  operand: delete !canonical ||
+  server/lib/deals.mjs:127  logic: || becomes &&
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    server/lib/deals.mjs:21  condition: /(^|\.)google\.[a-z.]+$/.test(host) && u.pathname === '/url' becomes false. exit 1
+  survived  server/lib/deals.mjs:21  operand: delete /(^|\.)google\.[a-z.]+$/.test(host) &&
+  survived  server/lib/deals.mjs:22  word: 'url' becomes 'u'
+  survived  server/lib/deals.mjs:23  operand: delete q &&
+  survived  server/lib/deals.mjs:26  word: 'u' becomes 'url'
+  survived  server/lib/deals.mjs:27  logic: && becomes ||
+  survived  server/lib/deals.mjs:29  condition: host === 'www.youtube.com' && u.pathname === '/redirect' becomes false
+  survived  server/lib/deals.mjs:29  operand: delete host === 'www.youtube.com' &&
+  survived  server/lib/deals.mjs:29  logic: && becomes ||
+  survived  server/lib/deals.mjs:30  word: 'q' becomes 'url'
+  survived  server/lib/deals.mjs:30  word: 'q' becomes 'u'
+  survived  server/lib/deals.mjs:31  operand: delete && /^https?:\/\//i.test(q)
+  survived  server/lib/deals.mjs:31  logic: && becomes ||
+  killed    server/lib/deals.mjs:41  logic: || becomes &&. exit 1
+  survived  server/lib/deals.mjs:46  condition: u.protocol === 'http:' becomes true
+  killed    server/lib/deals.mjs:47  condition: u.protocol !== 'https:' becomes true. exit 1
+  survived  server/lib/deals.mjs:60  condition: out.endsWith('/') && new URL(out).pathname !== '/' becomes false
+  killed    server/lib/deals.mjs:68  word: 'hex' becomes 'q'. exit 1
+  killed    server/lib/deals.mjs:68  word: 'hex' becomes 'u'. exit 1
+  survived  server/lib/deals.mjs:82  logic: || becomes &&
+  survived  server/lib/deals.mjs:83  number: 64 becomes 65
+  survived  server/lib/deals.mjs:83  number: 0 becomes 1
+  survived  server/lib/deals.mjs:95  condition: kw && lower.includes(kw.toLowerCase()) becomes true
+  survived  server/lib/deals.mjs:97  number: 2 becomes 3
+  survived  server/lib/deals.mjs:101  condition: kw && lower.includes(kw.toLowerCase()) becomes true
+  killed    server/lib/deals.mjs:120  condition: parsed.protocol !== 'http:' && parsed.protocol !== 'https:' becomes false. exit 1
+  killed    server/lib/deals.mjs:120  compare: !== becomes ===. exit 1
+  killed    server/lib/deals.mjs:120  compare: !== becomes ===. exit 1
+  survived  server/lib/deals.mjs:127  operand: delete !canonical ||
+  survived  server/lib/deals.mjs:127  logic: || becomes &&

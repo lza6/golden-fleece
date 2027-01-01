@@ -1,0 +1,20 @@
+id	kind	property	covers	covers_hash	command	level	red	status	checked_at	commit	ran_hash
+dedupe-invariants	invariant	canonicalizeUrl 幂等；同一资源的所有 URL 变体（含参数顺序）归并为唯一 12-hex 渠道 id；externalLinks 只产出 http(s) 外链	server/lib/deals.mjs	d6b5212899756340	node verify/run.mjs	sampled	verify/red/dedupe-invariants.txt	holds	2027-01-01T06:02:51Z	54ee6f6	d6b5212899756340
+store-contract	postcondition	同 URL 只建一张卡且重复 ingest 幂等（来源合并去重）；已读跨 reload 不丢；渠道数不超 maxChannels；失败点赞不占额度	server/lib/store.mjs,server/lib/util.mjs	d4c89681ede727f2	node verify/run.mjs	sampled	verify/red/store-contract.txt	holds	2027-01-01T06:07:23Z	54ee6f6	d4c89681ede727f2
+like-gate-preconditions	precondition	点赞只允许在 running+enabled+未赞+未达日上限+已过 nextLikeAt 时放行；每条推文最多一个入队候选；已收藏/非羊毛帖不入队	server/engine/loop.mjs	dfa80a2e59767b26	node verify/run.mjs	sampled	verify/red/like-gate-preconditions.txt	holds	2027-01-01T06:02:58Z	54ee6f6	dfa80a2e59767b26
+parser-extraction	transition	extractTweets：只提取顶层 timeline tweet（墓碑跳过、wrapper 解包、note_tweet 取全文、引用/转推嵌套不单列）；clampStr 按码点截断不切半 emoji	server/lib/parser.mjs	8428912e237ae290	node verify/run.mjs	sampled	verify/red/parser-extraction.txt	holds	2027-01-01T06:03:01Z	54ee6f6	8428912e237ae290
+waived-docs-assets-index-cc1-sptb-js	waived	Vite 构建产物（生成文件），源码在 site/ 与 web/	docs/assets/index-CC1-Sptb.js	5d6ab0db6b9640d5				waived	2027-01-01T06:05:41Z	54ee6f6	
+waived-docs-assets-three-dyvrp8yq-js	waived	Vite 构建产物（生成文件），源码在 site/ 与 web/	docs/assets/three-DYVrP8yq.js	ee3a9cda30f1b745				waived	2027-01-01T06:05:41Z	54ee6f6	
+waived-docs-assets-three-hero-dhp8doip-js	waived	Vite 构建产物（生成文件），源码在 site/ 与 web/	docs/assets/three-hero-DHp8DoIp.js	c21614d235b53041				waived	2027-01-01T06:05:41Z	54ee6f6	
+waived-web-src-main-js	waived	前端挂载/预渲染/Three.js 视觉动画胶水，无独立逻辑；界面行为由 evidence/ui-acceptance.json 截图验收覆盖	web/src/main.js	07cd5eb17f57e219				waived	2027-01-01T06:05:42Z	54ee6f6	
+waived-site-src-main-js	waived	前端挂载/预渲染/Three.js 视觉动画胶水，无独立逻辑；界面行为由 evidence/ui-acceptance.json 截图验收覆盖	site/src/main.js	33d32606f36968ee				waived	2027-01-01T06:05:42Z	54ee6f6	
+waived-site-src-entry-server-js	waived	前端挂载/预渲染/Three.js 视觉动画胶水，无独立逻辑；界面行为由 evidence/ui-acceptance.json 截图验收覆盖	site/src/entry-server.js	fefdc9f25bad5002				waived	2027-01-01T06:05:42Z	54ee6f6	
+waived-site-prerender-mjs	waived	前端挂载/预渲染/Three.js 视觉动画胶水，无独立逻辑；界面行为由 evidence/ui-acceptance.json 截图验收覆盖	site/prerender.mjs	dc5b420586b42939				waived	2027-01-01T06:05:42Z	54ee6f6	
+waived-site-src-three-hero-js	waived	前端挂载/预渲染/Three.js 视觉动画胶水，无独立逻辑；界面行为由 evidence/ui-acceptance.json 截图验收覆盖	site/src/three-hero.js	f8e55c88785af465				waived	2027-01-01T06:05:42Z	54ee6f6	
+waived-server-engine-browser-mjs	waived	Chrome 进程/窗口与响应监听胶水（OS/网络边界）；行为由 e2e.json 真机重启周期与 realcalls 验证	server/engine/browser.mjs	b0ebbd1c0f292998				waived	2027-01-01T06:05:42Z	54ee6f6	
+waived-server-engine-capture-mjs	waived	Chrome 进程/窗口与响应监听胶水（OS/网络边界）；行为由 e2e.json 真机重启周期与 realcalls 验证	server/engine/capture.mjs	e08f638af7f4f5f9				waived	2027-01-01T06:05:42Z	54ee6f6	
+waived-server-main-mjs	waived	HTTP 路由/SSE 编排层；状态码与端点行为由 realcalls.json 20/20 矩阵实测覆盖	server/main.mjs	617651973e16bf68				waived	2027-01-01T06:05:42Z	54ee6f6	
+waived-server-lib-config-mjs	waived	常量默认值 / 日志落盘 / HTML 快照模板，均无分支状态可提取	server/lib/config.mjs	e6b2770dd06e7fcb				waived	2027-01-01T06:05:43Z	54ee6f6	
+waived-server-lib-logger-mjs	waived	常量默认值 / 日志落盘 / HTML 快照模板，均无分支状态可提取	server/lib/logger.mjs	cf34287e0ad57cbc				waived	2027-01-01T06:05:43Z	54ee6f6	
+waived-server-lib-export-mjs	waived	常量默认值 / 日志落盘 / HTML 快照模板，均无分支状态可提取	server/lib/export.mjs	d1f37f369a98c08b				waived	2027-01-01T06:05:43Z	54ee6f6	
+waived-scripts-launch-mjs	waived	启动器 spawn 胶水，由 bootstrap 实跑与 e2e.json 验证	scripts/launch.mjs	8907dcab25d34f35				waived	2027-01-01T06:05:43Z	54ee6f6	

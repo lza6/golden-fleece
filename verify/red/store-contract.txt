@@ -1,0 +1,38 @@
+# made by 100x verify mutate
+# command: node verify/run.mjs
+# defect: server/lib/store.mjs:33 word: 'utf8' becomes 'store'
+# exit: 1
+# digest: 662c5c331c626eab
+FAIL  store-contract. a planted defect made the check fail at server/lib/store.mjs:33: word: 'utf8' becomes 'store' (exit 1)
+✔ invariant: canonicalizeUrl is idempotent on every sample (1.5744ms)
+✔ invariant: channel id is a 12-hex content hash (0.6381ms)
+✔ invariant: URL variants of one resource share a single channel id (0.2066ms)
+✔ invariant: query-param order never splits a channel (0.1477ms)
+✔ invariant: externalLinks never yields x/twitter/twimg hosts or non-http schemes (0.2692ms)
+✔ postcondition: ingest of a new URL creates exactly one channel; repeat ingest is idempotent (2.0976ms)
+✖ postcondition: read state survives a full store reload; unread state too (2.0951ms)
+✔ invariant: store size never exceeds maxChannels after a burst of deals (4.6375ms)
+✔ postcondition: a failed like never consumes daily quota; a duplicate like counts once (0.8881ms)
+✔ precondition: like allowed only when running, enabled, not liked, under cap, past nextLikeAt (1.0757ms)
+✔ precondition: at most one like candidate per tweet; favorites and non-deals never queue (0.7317ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 10
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2819.9868
+
+✖ failing tests:
+
+test at verify\properties.test.mjs:112:1
+✖ postcondition: read state survives a full store reload; unread state too (2.0951ms)
+  TypeError [Error]: Cannot read properties of undefined (reading 'read')
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:121:36)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

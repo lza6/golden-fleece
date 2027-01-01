@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node server/main.mjs",
-    "test": "node --test \"test/*.test.mjs\"",
+    "test": "node --test",
     "build:web": "vite build --config web/vite.config.mjs",
     "build:site": "vite build --config site/vite.config.mjs && vite build --config site/vite.ssr.config.mjs && node site/prerender.mjs",
     "build": "npm run build:web && npm run build:site"
