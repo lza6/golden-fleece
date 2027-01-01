@@ -5,6 +5,15 @@ import { countChromeProcesses } from './browser.mjs';
 const HOME = 'https://x.com/home';
 const LIKE_QUEUE_MAX = 500;
 
+// Playwright calls like mouse.wheel()/evaluate() carry no timeout and can wait forever
+function withTimeout(p, ms, label) {
+  let timer;
+  const boom = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timeout: ${label}`)), ms);
+  });
+  return Promise.race([p, boom]).finally(() => clearTimeout(timer));
+}
+
 export class Engine {
   constructor({ store, logger, config, browserManager, onChange }) {
     this.store = store;
@@ -78,7 +87,8 @@ export class Engine {
   async _loop() {
     while (this.running) {
       try {
-        const r = await this._round();
+        const r = await this._roundGuarded();
+        this._failCount = 0;
         if (r === 'needLogin') {
           this.phase = 'needLogin';
           this.changed();
@@ -87,7 +97,14 @@ export class Engine {
         }
       } catch (e) {
         this.lastError = String(e?.message || e).slice(0, 300);
-        this.log?.error('engine', 'round failed', { err: this.lastError });
+        this._failCount = (this._failCount || 0) + 1;
+        this.log?.error('engine', 'round failed', { err: this.lastError, fails: this._failCount });
+        if (this.lastError.startsWith('round timeout') || this._failCount >= 3) {
+          // hung or repeatedly failing browser connection: drop it so ensure() starts clean
+          this._failCount = 0;
+          this.log?.warn('engine', '重置浏览器连接', { why: this.lastError.startsWith('round timeout') ? 'round-timeout' : 'consecutive-failures' });
+          try { await this.bm?.close?.(); } catch { /* reset is best effort */ }
+        }
         this.changed();
         await this._sleep(15000);
         continue;
@@ -96,25 +113,47 @@ export class Engine {
     }
   }
 
+  // A round stuck on an await that never settles must not freeze the 7x24 loop.
+  async _roundGuarded() {
+    const ms = this.cfg.roundTimeoutMs ?? 10 * 60 * 1000;
+    let timer;
+    const guard = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('round timeout')), ms);
+    });
+    try {
+      return await Promise.race([this._round(), guard]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   // ---- page / login -----------------------------------------------------------
 
   async _readLoginDom(page) {
     try {
-      return await page.evaluate(() => ({
-        loggedIn: !!document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]'),
-        loginForm:
-          !!document.querySelector('input[autocomplete="username"]') ||
-          /\/i\/flow\/login|\/login|\/i\/flow\/signup|\/account\/access/.test(location.pathname),
-        href: location.href,
-      }));
-    } catch {
-      return { loggedIn: false, loginForm: false, href: page.url() };
+      return await withTimeout(
+        page.evaluate(() => ({
+          loggedIn: !!document.querySelector('[data-testid="SideNav_AccountSwitcher_Button"]'),
+          loginForm:
+            !!document.querySelector('input[autocomplete="username"]') ||
+            /\/i\/flow\/login|\/login|\/i\/flow\/signup|\/account\/access/.test(location.pathname),
+          href: location.href,
+        })),
+        20000,
+        'evaluate'
+      );
+    } catch (e) {
+      let href = '';
+      try { href = page.url(); } catch { /* page may be closed */ }
+      return { error: String(e?.message || e).slice(0, 120), loggedIn: false, loginForm: false, href };
     }
   }
 
   async _checkLogin(page, allowNav) {
     let d = await this._readLoginDom(page);
     if (d.loggedIn) return true;
+    // a probe that could not run is an engine problem, not a logged-out state
+    if (d.error) throw new Error(`login probe failed: ${d.error}`);
     const onX = /^https:\/\/(x|twitter|mobile\.x)\.com\//.test(page.url());
     if (allowNav && !onX) {
       await page
@@ -179,11 +218,19 @@ export class Engine {
   async logout() {
     try {
       await this.bm.ensure();
-      await this.bm.context.clearCookies();
+      if (this.bm.mode === 'attached') {
+        // attached to the user's own Chrome: clear only X cookies, never the whole jar
+        const jar = await this.bm.context.cookies();
+        const xc = jar.filter((c) => /(^|\.)(x|twitter)\.com$/i.test(c.domain || ''));
+        for (const c of xc) await this.bm.context.clearCookies({ name: c.name, domain: c.domain, path: c.path });
+        this.log?.info('auth', '已退出 X 登录（仅清除 X/Twitter Cookie）', { cleared: xc.length });
+      } else {
+        await this.bm.context.clearCookies();
+        this.log?.info('auth', '已退出 X 登录（清除本机托管配置的 Cookie）');
+      }
       this.account = null;
       this.store.state.account = null;
       this.needLogin = true;
-      this.log?.info('auth', '已退出 X 登录（清除本机托管配置的 Cookie）');
       this.changed();
     } catch (e) {
       this.log?.warn('auth', 'logout failed', { err: String(e?.message || e).slice(0, 160) });
@@ -222,8 +269,12 @@ export class Engine {
 
     for (let i = 0; i < (this.cfg.scrollsPerRound ?? 22); i++) {
       if (!this.running) return;
-      await page.mouse.move(420 + Math.floor(Math.random() * 180), 380 + Math.floor(Math.random() * 120)).catch(() => {});
-      await page.mouse.wheel(0, 2000 + Math.floor(Math.random() * 900));
+      await withTimeout(
+        page.mouse.move(420 + Math.floor(Math.random() * 180), 380 + Math.floor(Math.random() * 120)),
+        15000,
+        'mouse move'
+      ).catch(() => {});
+      await withTimeout(page.mouse.wheel(0, 2000 + Math.floor(Math.random() * 900)), 20000, 'wheel');
       await sleep(rand(2000, 4200));
       if (i % 8 === 7) {
         const ok = await this._checkLogin(page, false);
@@ -251,7 +302,7 @@ export class Engine {
       if (!ok) { this.needLogin = true; return 'needLogin'; }
       for (let i = 0; i < 3; i++) {
         if (!this.running) return;
-        await page.mouse.wheel(0, 2000);
+        await withTimeout(page.mouse.wheel(0, 2000), 20000, 'wheel');
         await sleep(rand(1800, 3200));
       }
       await this._likeStep(page);
@@ -335,9 +386,16 @@ export class Engine {
       if (res === false) {
         // a failed attempt must not burn the 60–150s pacing window: short cooldown only
         this.store.state.nextLikeAt = Date.now() + 15000;
-        this.store.setLikeState(cand.channelId, cand.tweetId, 'skipped:failed');
+        cand.attempts = (cand.attempts || 0) + 1;
+        if (cand.attempts < 3) {
+          // slow loads get retried from the tail instead of being dropped on first failure
+          this.likeQueue.push(cand);
+          this.log?.warn('like', '点赞失败，稍后重试', { id: cand.tweetId, host: cand.host, attempts: cand.attempts });
+        } else {
+          this.store.setLikeState(cand.channelId, cand.tweetId, 'skipped:failed');
+          this.log?.warn('like', '点赞失败', { id: cand.tweetId, host: cand.host, attempts: cand.attempts });
+        }
         this.store.saveSoon();
-        this.log?.warn('like', '点赞失败', { id: cand.tweetId, host: cand.host });
         this.changed();
         this.phase = 'idle';
         continue;
@@ -369,8 +427,8 @@ export class Engine {
         this.log?.warn('like', '未找到点赞按钮', { id: cand.tweetId });
         return false;
       }
-      if (await page.$('[data-testid="unlike"]')) return 'already';
-      const btn = await page.$('[data-testid="like"]');
+      if (await withTimeout(page.$('[data-testid="unlike"]'), 15000, 'query unlike')) return 'already';
+      const btn = await withTimeout(page.$('[data-testid="like"]'), 15000, 'query like');
       if (!btn) return false;
       await btn.click({ timeout: 5000 });
       await page.waitForSelector('[data-testid="unlike"]', { timeout: 8000 });

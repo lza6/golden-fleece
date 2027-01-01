@@ -132,6 +132,42 @@ test('eviction: hard cap still bounds the store, dropping the oldest by lastSeen
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('ingest: a link-dump tweet fans out to at most 3 channels, aggregators last', () => {
+  const dir = tmpDir();
+  const store = new Store(dir, { ...DEFAULT_CONFIG }, null);
+  const tw = dealTweet('70', 'x');
+  tw.urls = ['https://t.me/chan', 'https://a.example.com/1', 'https://b.example.com/2', 'https://c.example.com/3', 'https://d.example.com/4']
+    .map((u) => ({ url: 'https://t.co/x', expandedUrl: u, displayUrl: '' }));
+  const r = store.ingestTweet(tw);
+  assert.equal(r.createdIds.length, 3);
+  assert.deepEqual([...store.channels.values()].map((c) => c.host).sort(), ['a.example.com', 'b.example.com', 'c.example.com']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('migration: an old tweet that fanned out to 5 cards is trimmed to 3 on load', () => {
+  const dir = tmpDir();
+  const store = new Store(dir, { ...DEFAULT_CONFIG }, null);
+  const now = new Date().toISOString();
+  const mk = (i, host) => {
+    const canonical = `https://${host}/p${i}`;
+    return {
+      id: channelIdFromCanonical(canonical), url: canonical, canonicalUrl: canonical, host, path: `/p${i}`,
+      summary: 'x', tags: [], score: 3,
+      sources: [{ tweetId: 'tt1', tweetUrl: 'https://x.com/h/status/tt1', handle: 'h', liked: false, seenAt: now }],
+      read: false, readAt: null, likeState: null,
+      firstSeenAt: new Date(Date.now() + i).toISOString(), lastSeenAt: now,
+    };
+  };
+  for (const c of [mk(0, 'a.example.com'), mk(1, 't.me'), mk(2, 'b.example.com'), mk(3, 'c.example.com'), mk(4, 'd.example.com')]) {
+    store.channels.set(c.id, c);
+  }
+  store.flush();
+  const re = new Store(dir, { ...DEFAULT_CONFIG }, null);
+  assert.equal(re.channels.size, 3);
+  assert.deepEqual([...re.channels.values()].map((c) => c.host).sort(), ['a.example.com', 'b.example.com', 'c.example.com']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('like ledger: records once per tweet and enforces daily count', () => {
   const dir = tmpDir();
   const store = new Store(dir, cfg, null);

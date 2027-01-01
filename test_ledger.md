@@ -4,8 +4,8 @@
 
 | 台账 ID | 类型 | 命令 / 入口 | 最近结果 | 证据 |
 |---|---|---|---|---|
-| U1 | 单元测试（33 项） | `node --test "test/*.test.mjs"`（全量 `node --test` 48 项） | 33 pass / 0 fail（全量 48/48） | 终端输出（v0.1.2，含 TTL 淘汰 / daily-cap 不清队列 / 队列重建 6 个新用例） |
-| U2 | 性质台账 sampled（15 项，4 行） | `node verify/run.mjs` | 15 pass / 0 fail；3+1 行 ledger `holds` | `verify/ledger.tsv`、`verify/red/*.txt`、`verify/mutation/*.txt` |
+| U1 | 单元测试（44 项） | `node --test "test/*.test.mjs"`（全量 `node --test` 62 项） | 44 pass / 0 fail（全量 62/62） | 终端输出（v0.1.2，含 TTL 淘汰 / daily-cap 不清队列 / 队列重建 / 看门狗 / logout 作用域 / 链接截断 等新用例） |
+| U2 | 性质台账 sampled（18 项，4 行） | `node verify/run.mjs` | 18 pass / 0 fail；4 行 ledger `holds` | `verify/ledger.tsv`、`verify/red/*.txt`、`verify/mutation/*.txt` |
 | U3 | mutate 注入 | `100x verify mutate <id> --max 30` ×4 行 | 注入 120、击杀 8+7+2+10=27（sampled，seed 1） | `verify/mutation/*.txt` |
 | C1 | 真实调用矩阵（20 项） | `scratch/realcalls.ps1`（→ `/api/state` 等） | 20/20 pass | `evidence/realcalls/realcalls.json` |
 | C2 | SSE 帧契约 | 浏览器 EventSource 8s 统计 | init state 6.0MB ×1；meta ~983B；read→channels 1 条 | `evidence/ui-acceptance.json` sse 检查 |

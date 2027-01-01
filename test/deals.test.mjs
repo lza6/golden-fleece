@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canonicalizeUrl, channelIdFromCanonical, scoreText, externalLinks, hostOf, pathDisplayOf } from '../server/lib/deals.mjs';
+import { canonicalizeUrl, channelIdFromCanonical, scoreText, externalLinks, hostOf, pathDisplayOf, pickTweetLinks } from '../server/lib/deals.mjs';
 import { DEFAULT_CONFIG } from '../server/lib/config.mjs';
 
 test('canonicalizeUrl strips tracking params, www, trailing slash, fragments', () => {
@@ -99,4 +99,31 @@ test('externalLinks drops x.com/t.co/twimg and dedupes by canonical url', () => 
   assert.equal(links.length, 1);
   assert.equal(links[0].canonical, 'https://promo.example.com/deal');
   assert.equal(links[0].host, 'promo.example.com');
+});
+
+test('canonicalizeUrl strips referral/invite params seen splitting one channel', () => {
+  assert.equal(canonicalizeUrl('https://t.me/kuai?start=a_123'), 'https://t.me/kuai');
+  assert.equal(canonicalizeUrl('https://nexus.fireworks.ai/pass?code=ref_abc'), 'https://nexus.fireworks.ai/pass');
+  assert.equal(canonicalizeUrl('https://nodeowlx.com/go/attvps?pid=3'), 'https://nodeowlx.com/go/attvps');
+  assert.equal(canonicalizeUrl('https://makefun.ai/app?coupon=SAVE'), 'https://makefun.ai/app');
+  assert.equal(canonicalizeUrl('https://example.com/p?userCode=abc'), 'https://example.com/p');
+  assert.equal(canonicalizeUrl('https://grok.com/grok-5-beta?mwbv=true'), 'https://grok.com/grok-5-beta');
+  // real resource params stay
+  assert.equal(canonicalizeUrl('https://example.com/watch?v=1&id=2&list=3'), 'https://example.com/watch?id=2&list=3&v=1');
+});
+
+test('pickTweetLinks caps a link-dump tweet at 3 channels, aggregators last', () => {
+  const mk = (u) => ({ raw: u, canonical: canonicalizeUrl(u), host: hostOf(canonicalizeUrl(u)), path: pathDisplayOf(canonicalizeUrl(u)) });
+  const small = [mk('https://a.example.com/1'), mk('https://t.me/chan')];
+  assert.equal(pickTweetLinks(small).length, 2); // small tweets keep everything
+  const dump = [
+    mk('https://t.me/chan'),
+    mk('https://a.example.com/1'),
+    mk('https://linktr.ee/x'),
+    mk('https://b.example.com/2'),
+    mk('https://c.example.com/3'),
+    mk('https://d.example.com/4'),
+  ];
+  const kept = pickTweetLinks(dump);
+  assert.deepEqual(kept.map((l) => l.host), ['a.example.com', 'b.example.com', 'c.example.com']);
 });

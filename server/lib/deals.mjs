@@ -17,7 +17,36 @@ const TRACKING_PARAMS = [
   /^lang$/i, /^hl$/i, /^source$/i, /^is_free$/i, /^pli$/i, /^g1_landing_page$/i,
   /^usp$/i, /^ouid$/i, /^rtpof$/i, /^sd$/i, /^highlight$/i, /^chat_template$/i,
   /^promo_campaign$/i, /^cta_tab$/i, /^highlight_plan$/i, /^mweb_fallback$/i, /^cta$/i,
+  // referral / invite codes (t.me?start=, ?code=, ?pid=, ?coupon=, ?userCode=, ...)
+  /^start$/i, /^code$/i, /^pid$/i, /^coupon$/i, /^c$/i, /^ref_code$/i,
+  /^usercode$/i, /^invite$/i, /^mwbv$/i,
 ];
+
+// One tweet can carry a whole link-dump ("50 free backlinks: 1. ... 50. ...").
+// It becomes at most this many channels; the rest would repeat the same summary
+// dozens of times on the board. A link that resurfaces in another tweet can
+// still become a channel then.
+export const MAX_LINKS_PER_TWEET = 3;
+
+// Community/announcement hosts — rarely the actual deal site. They are only
+// demoted when a tweet has more links than the cap.
+const SECONDARY_HOSTS = new Set([
+  't.me', 'telegram.me', 'linktr.ee', 'linkin.bio', 'beacons.ai', 'bio.link',
+  'discord.gg', 'discord.com', 'youtube.com', 'youtu.be', 'b23.tv',
+  'weibo.com', 'instagram.com', 'facebook.com', 'reddit.com', 'medium.com', 'mp.weixin.qq.com',
+]);
+export function isSecondaryHost(host) {
+  return SECONDARY_HOSTS.has(String(host || '').toLowerCase());
+}
+
+// Picks the links of one tweet that become channels: everything when the tweet
+// is small, otherwise the first MAX_LINKS_PER_TWEET non-secondary hosts.
+export function pickTweetLinks(links) {
+  if (links.length <= MAX_LINKS_PER_TWEET) return links;
+  return [...links]
+    .sort((a, b) => Number(isSecondaryHost(a.host)) - Number(isSecondaryHost(b.host)))
+    .slice(0, MAX_LINKS_PER_TWEET);
+}
 
 function unwrapRedirector(u) {
   const host = u.hostname.toLowerCase();

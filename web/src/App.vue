@@ -16,6 +16,8 @@ const activeTag = ref('');
 const showSettings = ref(false);
 const showLogs = ref(false);
 const showAccount = ref(false);
+const showArchive = ref(false);
+const archive = ref({ total: 0, items: [] });
 const toastText = ref('');
 const newIds = reactive(new Set());
 const expandedIds = reactive(new Set());
@@ -43,6 +45,17 @@ function toast(msg) {
   toastText.value = msg;
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (toastText.value = ''), 2200);
+}
+
+async function openArchive() {
+  showArchive.value = true;
+  try {
+    const r = await fetch('/api/archive');
+    const j = await r.json();
+    archive.value = { total: j.total || 0, items: j.items || [] };
+  } catch {
+    toast('归档读取失败');
+  }
 }
 
 function applyMeta(s) {
@@ -410,6 +423,11 @@ watch(
           <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1.02-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.56 1.02H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03z" />
         </svg>
       </button>
+      <button class="icon-btn" title="已归档" @click="openArchive">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="4" rx="1" /><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8" /><line x1="10" y1="12" x2="14" y2="12" />
+        </svg>
+      </button>
       <button class="icon-btn" title="日志" @click="showLogs = true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="4 17 10 11 4 5" /><line x1="12" y1="19" x2="20" y2="19" />
@@ -658,6 +676,25 @@ watch(
           <span v-if="l.err || l.why || l.kw || l.id" class="t">{{ l.err || l.why || l.kw || l.id }}</span>
         </div>
         <div v-if="!logs.length" class="t">暂无日志</div>
+      </div>
+    </aside>
+  </template>
+
+  <!-- archive drawer -->
+  <template v-if="showArchive">
+    <div class="overlay" @click="showArchive = false"></div>
+    <aside class="drawer" aria-label="已归档">
+      <div class="drawer-head">
+        <h2>已归档 <span class="t">（共 {{ archive.total }} 条）</span></h2>
+        <button class="icon-btn" @click="showArchive = false" title="关闭">✕</button>
+      </div>
+      <div class="drawer-body">
+        <div v-for="(it, i) in archive.items" :key="it.url + '|' + i" class="arch-item">
+          <a :href="it.url" target="_blank" rel="noopener noreferrer" class="arch-link">{{ it.host }}{{ it.path }}</a>
+          <p class="arch-sum">{{ it.summary }}</p>
+          <span class="t">{{ timeAgo(it.firstSeenAt) }}</span>
+        </div>
+        <div v-if="!archive.items.length" class="t">暂无归档。渠道超过 {{ state.config.retentionDays ?? 2 }} 天未再出现（或超出容量上限）后会移到这里，保留 14 天。</div>
       </div>
     </aside>
   </template>

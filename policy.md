@@ -6,9 +6,9 @@
 
 | 门禁 | 数值 / 规则 |
 |---|---|
-| 单元测试 | `node --test "test/*.test.mjs"` 必须 33/33 通过（全量 `node --test` 48/48），0 fail，0 skip |
-| 性质台账（must-not-break） | `verify/ledger.tsv` ≥ 4 行且全部 `holds`；每行必须有 `verify/red/<id>.txt`（由 `100x verify mutate` 生成）；`node verify/run.mjs` exit 0 |
-| 覆盖率 | 不启用行覆盖率阈值；以「性质台账 4 行 + 单测 33 项」作为纯逻辑覆盖口径。核心逻辑文件 `server/lib/{deals,store,parser}.mjs`、`server/engine/loop.mjs`（闸门）无台账行时不得发版 |
+| 单元测试 | `node --test "test/*.test.mjs"` 必须 44/44 通过（全量 `node --test` 62/62），0 fail，0 skip |
+| 性质台账（must-not-break） | `verify/ledger.tsv` ≥ 4 行且全部 `holds`；每行必须有 `verify/red/<id>.txt`（由 `100x verify mutate` 生成）；`node verify/run.mjs` exit 0（18 项 sampled） |
+| 覆盖率 | 不启用行覆盖率阈值；以「性质台账 4 行 + 单测 44 项」作为纯逻辑覆盖口径。核心逻辑文件 `server/lib/{deals,store,parser}.mjs`、`server/engine/loop.mjs`（闸门）无台账行时不得发版 |
 | 真实调用矩阵 | `evidence/realcalls/realcalls.json` 必须 20/20 pass，覆盖 200/400/403/404/405 + burst 20 |
 | UI 验收 | `evidence/ui-acceptance.json` 全部 check pass；`100x shots --matrix all` 0 broken |
 | E2E | `evidence/e2e.json` 全步骤 pass（含 VBS 停止/启动、干净 clone 空实例、登录态与已读保留） |

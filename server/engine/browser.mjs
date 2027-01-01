@@ -149,13 +149,15 @@ export class BrowserManager {
   }
 
   async close() {
-    try {
-      if (this.mode === 'managed') await this.context?.close();
-      else if (this.browser) await this.browser.close();
-    } catch { /* ignore */ }
+    // refs must be gone even if the underlying close hangs — ensure() then starts clean
+    const { context, browser, mode } = this;
     this.context = null;
     this.page = null;
     this.browser = null;
     this.mode = null;
+    try {
+      if (mode === 'managed') await context?.close();
+      else if (browser) await browser.close(); // CDP connection: disconnects, never kills the user's Chrome
+    } catch { /* ignore */ }
   }
 }

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { clampStr, nowIso, todayStr } from './util.mjs';
-import { canonicalizeUrl, channelIdFromCanonical, externalLinks, hostOf, pathDisplayOf, scoreText } from './deals.mjs';
+import { canonicalizeUrl, channelIdFromCanonical, externalLinks, hostOf, pathDisplayOf, scoreText, pickTweetLinks, isSecondaryHost, MAX_LINKS_PER_TWEET } from './deals.mjs';
 
 const SEEN_CAP = 30000;
 
@@ -104,6 +104,39 @@ export class Store {
       this.log?.info('store', '载入时规范化迁移', { migrated: changed, merged });
       this.saveSoon();
     }
+    this._trimTweetFanout();
+  }
+
+  // Old ingests gave every link of a tweet its own card (one link-dump tweet made
+  // 50). Keep the best MAX_LINKS_PER_TWEET per source tweet, archive the rest.
+  _trimTweetFanout() {
+    const byTweet = new Map();
+    for (const ch of this.channels.values()) {
+      const t = ch.sources?.[0]?.tweetId;
+      if (!t) continue;
+      if (!byTweet.has(t)) byTweet.set(t, []);
+      byTweet.get(t).push(ch);
+    }
+    let dropped = 0;
+    for (const group of byTweet.values()) {
+      if (group.length <= MAX_LINKS_PER_TWEET) continue;
+      group.sort(
+        (a, b) =>
+          Number(isSecondaryHost(a.host)) - Number(isSecondaryHost(b.host)) ||
+          Number(!a.read) - Number(!b.read) ||
+          String(a.firstSeenAt).localeCompare(String(b.firstSeenAt))
+      );
+      for (const ch of group.slice(MAX_LINKS_PER_TWEET)) {
+        this.channels.delete(ch.id);
+        this._archive(ch);
+        dropped++;
+      }
+    }
+    if (dropped) {
+      this.log?.info('store', '单帖多链收敛', { dropped, keptAtMost: MAX_LINKS_PER_TWEET });
+      this._rotateArchive();
+      this.saveSoon();
+    }
   }
 
   saveSoon() {
@@ -157,11 +190,15 @@ export class Store {
       return { status: 'rejected', channels: [], score, hits };
     }
 
-    const links = externalLinks(tweet);
-    if (!links.length) {
+    const allLinks = externalLinks(tweet);
+    if (!allLinks.length) {
       st.rejected++;
       this.saveSoon();
       return { status: 'rejected', channels: [], score, hits };
+    }
+    const links = pickTweetLinks(allLinks);
+    if (links.length < allLinks.length) {
+      this.log?.info('store', '单帖链接截断', { tweetId: tweet.id, links: allLinks.length, kept: links.length });
     }
 
     st.dealsFound++;

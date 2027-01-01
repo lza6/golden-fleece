@@ -1,38 +1,141 @@
 # made by 100x verify mutate
 # command: node verify/run.mjs
-# defect: server/lib/store.mjs:33 word: 'utf8' becomes 'store'
+# defect: server/lib/store.mjs:20 boolean: true becomes false
 # exit: 1
-# digest: 662c5c331c626eab
-FAIL  store-contract. a planted defect made the check fail at server/lib/store.mjs:33: word: 'utf8' becomes 'store' (exit 1)
-✔ invariant: canonicalizeUrl is idempotent on every sample (1.5744ms)
-✔ invariant: channel id is a 12-hex content hash (0.6381ms)
-✔ invariant: URL variants of one resource share a single channel id (0.2066ms)
+# digest: cd46416fdab8350d
+FAIL  store-contract. a planted defect made the check fail at server/lib/store.mjs:20: boolean: true becomes false (exit 1)
+✔ invariant: canonicalizeUrl is idempotent on every sample (2.0759ms)
+✔ invariant: channel id is a 12-hex content hash (0.7606ms)
+✔ invariant: URL variants of one resource share a single channel id (0.2215ms)
 ✔ invariant: query-param order never splits a channel (0.1477ms)
-✔ invariant: externalLinks never yields x/twitter/twimg hosts or non-http schemes (0.2692ms)
-✔ postcondition: ingest of a new URL creates exactly one channel; repeat ingest is idempotent (2.0976ms)
-✖ postcondition: read state survives a full store reload; unread state too (2.0951ms)
-✔ invariant: store size never exceeds maxChannels after a burst of deals (4.6375ms)
-✔ postcondition: a failed like never consumes daily quota; a duplicate like counts once (0.8881ms)
-✔ precondition: like allowed only when running, enabled, not liked, under cap, past nextLikeAt (1.0757ms)
-✔ precondition: at most one like candidate per tweet; favorites and non-deals never queue (0.7317ms)
-ℹ tests 11
+✔ invariant: externalLinks never yields x/twitter/twimg hosts or non-http schemes (0.3216ms)
+✖ postcondition: ingest of a new URL creates exactly one channel; repeat ingest is idempotent (0.7536ms)
+✖ postcondition: read state survives a full store reload; unread state too (0.5349ms)
+✖ invariant: store size never exceeds maxChannels after a burst of deals (0.4654ms)
+✖ postcondition: a failed like never consumes daily quota; a duplicate like counts once (0.7832ms)
+✖ precondition: like allowed only when running, enabled, not liked, under cap, past nextLikeAt (0.8952ms)
+✖ precondition: at most one like candidate per tweet; favorites and non-deals never queue (0.5135ms)
+✔ postcondition: HomeTimeline fixture yields exactly the 4 live tweets (tombstone dropped, wrappers unwrapped) (1.326ms)
+✔ postcondition: note_tweet full text wins over the truncated legacy text (0.3561ms)
+✔ invariant: quoted / retweeted nested results are never extracted as separate tweets (0.1623ms)
+✔ postcondition: clampStr never splits a surrogate pair and respects the code-point limit (0.1456ms)
+ℹ tests 15
 ℹ suites 0
-ℹ pass 10
-ℹ fail 1
+ℹ pass 9
+ℹ fail 6
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 2819.9868
+ℹ duration_ms 424.3914
 
 ✖ failing tests:
 
-test at verify\properties.test.mjs:112:1
-✖ postcondition: read state survives a full store reload; unread state too (2.0951ms)
-  TypeError [Error]: Cannot read properties of undefined (reading 'read')
-      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:121:36)
+test at verify\properties.test.mjs:97:1
+✖ postcondition: ingest of a new URL creates exactly one channel; repeat ingest is idempotent (0.7536ms)
+  Error: EEXIST: file already exists, mkdir '<tmp>\gf-verify-YQJZHT'
+      at Object.mkdirSync (node:fs:1410:26)
+      at new Store (file://<project>/server/lib/store.mjs:20:8)
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:99:13)
       at Test.runInAsyncScope (node:async_hooks:227:14)
       at Test.run (node:internal/test_runner/test:1402:25)
       at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
       at Test.postRun (node:internal/test_runner/test:1542:19)
       at Test.run (node:internal/test_runner/test:1467:12)
-      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -4075,
+    code: 'EEXIST',
+    syscall: 'mkdir',
+    path: 'C:\\Users\\ADMINI~1.DES\\AppData\\Local\\Temp\\gf-verify-YQJZHT'
+  }
+
+test at verify\properties.test.mjs:112:1
+✖ postcondition: read state survives a full store reload; unread state too (0.5349ms)
+  Error: EEXIST: file already exists, mkdir '<tmp>\gf-verify-OlQWsr'
+      at Object.mkdirSync (node:fs:1410:26)
+      at new Store (file://<project>/server/lib/store.mjs:20:8)
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:114:11)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -4075,
+    code: 'EEXIST',
+    syscall: 'mkdir',
+    path: 'C:\\Users\\ADMINI~1.DES\\AppData\\Local\\Temp\\gf-verify-OlQWsr'
+  }
+
+test at verify\properties.test.mjs:126:1
+✖ invariant: store size never exceeds maxChannels after a burst of deals (0.4654ms)
+  Error: EEXIST: file already exists, mkdir '<tmp>\gf-verify-j9Ca2Q'
+      at Object.mkdirSync (node:fs:1410:26)
+      at new Store (file://<project>/server/lib/store.mjs:20:8)
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:128:13)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -4075,
+    code: 'EEXIST',
+    syscall: 'mkdir',
+    path: 'C:\\Users\\ADMINI~1.DES\\AppData\\Local\\Temp\\gf-verify-j9Ca2Q'
+  }
+
+test at verify\properties.test.mjs:134:1
+✖ postcondition: a failed like never consumes daily quota; a duplicate like counts once (0.7832ms)
+  Error: EEXIST: file already exists, mkdir '<tmp>\gf-verify-zcoJPd'
+      at Object.mkdirSync (node:fs:1410:26)
+      at new Store (file://<project>/server/lib/store.mjs:20:8)
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:136:13)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -4075,
+    code: 'EEXIST',
+    syscall: 'mkdir',
+    path: 'C:\\Users\\ADMINI~1.DES\\AppData\\Local\\Temp\\gf-verify-zcoJPd'
+  }
+
+test at verify\properties.test.mjs:157:1
+✖ precondition: like allowed only when running, enabled, not liked, under cap, past nextLikeAt (0.8952ms)
+  Error: EEXIST: file already exists, mkdir '<tmp>\gf-verify-hjKnvr'
+      at Object.mkdirSync (node:fs:1410:26)
+      at new Store (file://<project>/server/lib/store.mjs:20:8)
+      at engineWith (file://<project>/verify/properties.test.mjs:151:17)
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:158:37)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -4075,
+    code: 'EEXIST',
+    syscall: 'mkdir',
+    path: 'C:\\Users\\ADMINI~1.DES\\AppData\\Local\\Temp\\gf-verify-hjKnvr'
+  }
+
+test at verify\properties.test.mjs:181:1
+✖ precondition: at most one like candidate per tweet; favorites and non-deals never queue (0.5135ms)
+  Error: EEXIST: file already exists, mkdir '<tmp>\gf-verify-zJ4MOJ'
+      at Object.mkdirSync (node:fs:1410:26)
+      at new Store (file://<project>/server/lib/store.mjs:20:8)
+      at engineWith (file://<project>/verify/properties.test.mjs:151:17)
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:182:34)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    errno: -4075,
+    code: 'EEXIST',
+    syscall: 'mkdir',
+    path: 'C:\\Users\\ADMINI~1.DES\\AppData\\Local\\Temp\\gf-verify-zJ4MOJ'
+  }

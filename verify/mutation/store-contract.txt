@@ -1,36 +1,37 @@
 $ node verify/run.mjs
 mutate store-contract
-files server/lib/store.mjs
-planted 30 of 253 possible edits (sampled, seed 1, at most 30).
-killed    7. The check failed on a planted defect.
-survived  23. The check passed with the defect in place.
+files server/lib/store.mjs, server/lib/util.mjs
+planted 30 of 393 possible edits (sampled, seed 1, at most 30).
+killed    6. The check failed on a planted defect.
+survived  24. The check passed with the defect in place.
 invalid   0. The edit left code that does not parse, so it was not run.
-score     7 of 30 caught of the defects that ran, 23.3%.
+score     6 of 30 caught of the defects that ran, 20%.
 
 survivors. Each is a defect the check did not notice.
-  server/lib/store.mjs:24  operand: delete || !this.onChange
-  server/lib/store.mjs:24  logic: || becomes &&
-  server/lib/store.mjs:48  condition: !Array.isArray(ch.sources) becomes true
-  server/lib/store.mjs:48  condition: !Array.isArray(ch.sources) becomes false
-  server/lib/store.mjs:88  word: 'store' becomes 'rejected'
-  server/lib/store.mjs:88  word: 'store' becomes 'new'
-  server/lib/store.mjs:98  word: 'home' becomes 'store'
-  server/lib/store.mjs:98  word: 'home' becomes 'new'
-  server/lib/store.mjs:113  word: 'rejected' becomes 'store'
-  server/lib/store.mjs:117  condition: !links.length becomes false
-  server/lib/store.mjs:120  word: 'rejected' becomes 'skip'
-  server/lib/store.mjs:153  number: 900 becomes 901
-  server/lib/store.mjs:194  word: 'archive' becomes 'home'
-  server/lib/store.mjs:202  word: 'archive' becomes 'home'
-  server/lib/store.mjs:202  word: 'archive' becomes 'rejected'
-  server/lib/store.mjs:216  boolean: true becomes false
-  server/lib/store.mjs:223  compare: === becomes !==
-  server/lib/store.mjs:224  condition: src becomes true
-  server/lib/store.mjs:224  condition: src becomes false
-  server/lib/store.mjs:236  arithmetic: + becomes -
-  server/lib/store.mjs:237  word: 'already' becomes 'rejected'
-  server/lib/store.mjs:243  condition: channelId becomes true
-  server/lib/store.mjs:243  word: 'liked' becomes 'rejected'
+  server/lib/store.mjs:53  logic: || becomes &&
+  server/lib/store.mjs:54  condition: !Array.isArray(ch.sources) becomes false
+  server/lib/store.mjs:104  word: 'store' becomes 'merged'
+  server/lib/store.mjs:160  number: 1 becomes 0
+  server/lib/store.mjs:164  word: 'store' becomes 'home'
+  server/lib/store.mjs:167  number: 0 becomes 1
+  server/lib/store.mjs:167  arithmetic: + becomes -
+  server/lib/store.mjs:179  compare: > becomes >=
+  server/lib/store.mjs:187  number: 0 becomes 1
+  server/lib/store.mjs:190  word: 'rejected' becomes 'utf8'
+  server/lib/store.mjs:197  word: 'rejected' becomes 'utf8'
+  server/lib/store.mjs:201  word: 'store' becomes 'merged'
+  server/lib/store.mjs:226  word: 'store' becomes 'merged'
+  server/lib/store.mjs:321  compare: === becomes !==
+  server/lib/store.mjs:322  compare: === becomes !==
+  server/lib/store.mjs:322  word: 'liked' becomes 'store'
+  server/lib/store.mjs:332  number: 60 becomes 61
+  server/lib/store.mjs:341  condition: channelId becomes true
+  server/lib/store.mjs:345  compare: > becomes >=
+  server/lib/store.mjs:354  condition: !n becomes false
+  server/lib/store.mjs:356  arithmetic: + becomes -
+  server/lib/store.mjs:362  number: 0 becomes 1
+  server/lib/util.mjs:31  condition: s < 3600 becomes true
+  server/lib/util.mjs:32  number: 86400 becomes 86401
 
 next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
 
@@ -40,33 +41,33 @@ Edits are single and come from a fixed list, so a defect that needs two is not m
 The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
 
 every defect
-  survived  server/lib/store.mjs:24  operand: delete || !this.onChange
-  survived  server/lib/store.mjs:24  logic: || becomes &&
-  killed    server/lib/store.mjs:33  word: 'utf8' becomes 'store'. exit 1
-  killed    server/lib/store.mjs:47  condition: !ch || !ch.id becomes true. exit 1
-  survived  server/lib/store.mjs:48  condition: !Array.isArray(ch.sources) becomes true
-  survived  server/lib/store.mjs:48  condition: !Array.isArray(ch.sources) becomes false
-  killed    server/lib/store.mjs:54  condition: st becomes true. exit 1
-  survived  server/lib/store.mjs:88  word: 'store' becomes 'rejected'
-  survived  server/lib/store.mjs:88  word: 'store' becomes 'new'
-  survived  server/lib/store.mjs:98  word: 'home' becomes 'store'
-  survived  server/lib/store.mjs:98  word: 'home' becomes 'new'
-  survived  server/lib/store.mjs:113  word: 'rejected' becomes 'store'
-  survived  server/lib/store.mjs:117  condition: !links.length becomes false
-  survived  server/lib/store.mjs:120  word: 'rejected' becomes 'skip'
-  survived  server/lib/store.mjs:153  number: 900 becomes 901
-  killed    server/lib/store.mjs:170  word: 'new' becomes 'utf8'. exit 1
-  killed    server/lib/store.mjs:170  word: 'merged' becomes 'store'. exit 1
-  survived  server/lib/store.mjs:194  word: 'archive' becomes 'home'
-  survived  server/lib/store.mjs:202  word: 'archive' becomes 'home'
-  survived  server/lib/store.mjs:202  word: 'archive' becomes 'rejected'
-  survived  server/lib/store.mjs:216  boolean: true becomes false
-  survived  server/lib/store.mjs:223  compare: === becomes !==
-  survived  server/lib/store.mjs:224  condition: src becomes true
-  survived  server/lib/store.mjs:224  condition: src becomes false
-  survived  server/lib/store.mjs:236  arithmetic: + becomes -
-  killed    server/lib/store.mjs:237  operand: delete ok === true ||. exit 1
-  survived  server/lib/store.mjs:237  word: 'already' becomes 'rejected'
-  killed    server/lib/store.mjs:238  number: 0 becomes 1. exit 1
-  survived  server/lib/store.mjs:243  condition: channelId becomes true
-  survived  server/lib/store.mjs:243  word: 'liked' becomes 'rejected'
+  killed    server/lib/store.mjs:20  boolean: true becomes false. exit 1
+  killed    server/lib/store.mjs:39  word: 'utf8' becomes 'home'. exit 1
+  survived  server/lib/store.mjs:53  logic: || becomes &&
+  survived  server/lib/store.mjs:54  condition: !Array.isArray(ch.sources) becomes false
+  survived  server/lib/store.mjs:104  word: 'store' becomes 'merged'
+  survived  server/lib/store.mjs:160  number: 1 becomes 0
+  survived  server/lib/store.mjs:164  word: 'store' becomes 'home'
+  survived  server/lib/store.mjs:167  number: 0 becomes 1
+  survived  server/lib/store.mjs:167  arithmetic: + becomes -
+  survived  server/lib/store.mjs:179  compare: > becomes >=
+  survived  server/lib/store.mjs:187  number: 0 becomes 1
+  survived  server/lib/store.mjs:190  word: 'rejected' becomes 'utf8'
+  survived  server/lib/store.mjs:197  word: 'rejected' becomes 'utf8'
+  survived  server/lib/store.mjs:201  word: 'store' becomes 'merged'
+  survived  server/lib/store.mjs:226  word: 'store' becomes 'merged'
+  killed    server/lib/store.mjs:319  condition: !ch becomes false. exit 1
+  survived  server/lib/store.mjs:321  compare: === becomes !==
+  survived  server/lib/store.mjs:322  compare: === becomes !==
+  survived  server/lib/store.mjs:322  word: 'liked' becomes 'store'
+  survived  server/lib/store.mjs:332  number: 60 becomes 61
+  killed    server/lib/store.mjs:335  condition: ok === true || ok === 'already' becomes true. exit 1
+  killed    server/lib/store.mjs:335  compare: === becomes !==. exit 1
+  survived  server/lib/store.mjs:341  condition: channelId becomes true
+  survived  server/lib/store.mjs:345  compare: > becomes >=
+  survived  server/lib/store.mjs:354  condition: !n becomes false
+  survived  server/lib/store.mjs:356  arithmetic: + becomes -
+  survived  server/lib/store.mjs:362  number: 0 becomes 1
+  killed    server/lib/util.mjs:20  condition: s.length <= max becomes true. exit 1
+  survived  server/lib/util.mjs:31  condition: s < 3600 becomes true
+  survived  server/lib/util.mjs:32  number: 86400 becomes 86401

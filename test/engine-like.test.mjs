@@ -163,3 +163,109 @@ test('_likeStep: already-liked candidates roll off even while the daily cap is h
   assert.equal(ch.likeState, 'skipped:already');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('_likeStep: a failed like is retried from the queue tail before being given up', async () => {
+  const { dir, engine, store } = makeEngine({ maxPerDay: 150 });
+  engine.running = true;
+  engine._ingest([tw('11', 'https://retry.example.com/x')], { op: 'HomeTimeline' });
+  const noopPage = { goto: async () => {}, reload: async () => {}, waitForSelector: async () => {}, $: async () => null };
+  await engine._likeStep(noopPage);
+  assert.equal(engine.likeQueue.length, 1, 'first failure keeps the candidate queued');
+  assert.equal(engine.likeQueue[0].attempts, 1);
+  assert.equal([...store.channels.values()][0].likeState, 'pending');
+  store.state.nextLikeAt = 0;
+  await engine._likeStep(noopPage);
+  assert.equal(engine.likeQueue[0].attempts, 2);
+  store.state.nextLikeAt = 0;
+  await engine._likeStep(noopPage);
+  assert.equal(engine.likeQueue.length, 0, 'third failure gives up');
+  assert.equal([...store.channels.values()][0].likeState, 'skipped:failed');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('_roundGuarded: a hung round rejects with round timeout instead of stalling forever', async () => {
+  const { dir, engine } = makeEngine();
+  engine.cfg = { ...engine.cfg, roundTimeoutMs: 40 };
+  engine._round = () => new Promise(() => {});
+  await assert.rejects(() => engine._roundGuarded(), /round timeout/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('_loop: a round timeout resets the browser connection, then the loop keeps going', async () => {
+  const { dir, engine } = makeEngine();
+  engine.cfg = { ...engine.cfg, roundTimeoutMs: 30 };
+  let closed = 0;
+  engine.bm = { close: async () => { closed++; engine.running = false; } };
+  engine._round = () => new Promise(() => {});
+  engine._sleep = async () => {};
+  engine.running = true;
+  await engine._loop();
+  assert.equal(closed, 1);
+  assert.ok(engine.lastError.startsWith('round timeout'));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('_loop: three consecutive round failures reset the browser connection', async () => {
+  const { dir, engine } = makeEngine();
+  let closed = 0;
+  engine.bm = { close: async () => { closed++; } };
+  let calls = 0;
+  engine._round = async () => {
+    calls++;
+    if (calls >= 4) engine.running = false;
+    throw new Error('boom');
+  };
+  engine._sleep = async () => {};
+  engine.running = true;
+  await engine._loop();
+  assert.equal(calls, 4);
+  assert.equal(closed, 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('_loop: needLogin sets the phase and keeps polling without blaming the browser', async () => {
+  const { dir, engine } = makeEngine();
+  let calls = 0;
+  engine._round = async () => {
+    calls++;
+    if (calls >= 2) engine.running = false;
+    return 'needLogin';
+  };
+  engine._sleep = async () => {};
+  engine.running = true;
+  await engine._loop();
+  assert.equal(calls, 2);
+  assert.equal(engine.phase, 'needLogin');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('logout: attached mode clears only X/Twitter cookies; managed mode clears the whole profile', async () => {
+  const { dir, engine } = makeEngine();
+  const calls = [];
+  const jar = [
+    { name: 'auth_token', domain: '.x.com', path: '/' },
+    { name: 'ct0', domain: 'x.com', path: '/' },
+    { name: 'sid', domain: '.google.com', path: '/' },
+  ];
+  engine.bm = { mode: 'attached', ensure: async () => ({}), context: { cookies: async () => jar, clearCookies: async (f) => calls.push(f ?? null) } };
+  await engine.logout();
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every((f) => f && /(^|\.)(x|twitter)\.com$/.test(f.domain)));
+  assert.equal(engine.needLogin, true);
+  calls.length = 0;
+  engine.bm = { mode: 'managed', ensure: async () => ({}), context: { cookies: async () => jar, clearCookies: async (f) => calls.push(f ?? null) } };
+  await engine.logout();
+  assert.deepEqual(calls, [null]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('_checkLogin: a failed page probe throws (engine fault); a real logged-out page returns false', async () => {
+  const { dir, engine } = makeEngine();
+  const errPage = { evaluate: async () => { throw new Error('timeout: evaluate'); }, url: () => 'https://x.com/home' };
+  await assert.rejects(() => engine._checkLogin(errPage, false), /login probe failed/);
+  const outPage = { evaluate: async () => ({ loggedIn: false, loginForm: true, href: 'https://x.com/i/flow/login' }), url: () => 'https://x.com/i/flow/login' };
+  assert.equal(await engine._checkLogin(outPage, false), false);
+  const inPage = { evaluate: async () => ({ loggedIn: true, loginForm: false, href: 'https://x.com/home' }), url: () => 'https://x.com/home' };
+  assert.equal(await engine._checkLogin(inPage, false), true);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

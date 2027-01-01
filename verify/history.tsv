@@ -56,3 +56,17 @@ ts	id	event	commit	hash	note	result
 2027-01-01T09:58:43Z	like-gate-preconditions	run	930b8af	21d6d982ad707b43	exit 0, 3.5 s	holds
 2027-01-01T09:58:46Z	parser-extraction	run	930b8af	8428912e237ae290	exit 0, 3.4 s	holds
 2027-01-01T09:58:50Z	like-gate-preconditions	sync	930b8af	21d6d982ad707b43	读 loop.mjs 二改：likeQueue 上限 200→500（LIKE_QUEUE_MAX 统一 _ingest 与 _rebuildQueue）；_rebuildQueue 把超出上限/无来源的 pending 标 skipped:queue-full 不再永久悬挂。重跑 verify run 15/15 通过	holds
+2027-01-01T10:08:13Z	store-contract	mutate	d0c1a05	73b7009ad2ef44d5	killed 6, survived 24, invalid 0. 30 planted of 363 possible, seed 1. Report in verify/mutation/store-contract.txt	killed 6 of 30
+2027-01-01T10:48:27Z	dedupe-invariants	run	d0c1a05	3e89e91366dd43fa	exit 0, 3.1 s	holds
+2027-01-01T10:48:30Z	store-contract	run	d0c1a05	9943bdee4acc55da	exit 0, 3.1 s	holds
+2027-01-01T10:48:34Z	like-gate-preconditions	run	d0c1a05	c948b9d0d458f61f	exit 0, 3.2 s	holds
+2027-01-01T10:48:37Z	parser-extraction	run	d0c1a05	8428912e237ae290	exit 0, 3.4 s	holds
+2027-01-01T10:48:58Z	dedupe-invariants	sync	d0c1a05	3e89e91366dd43fa	读 deals.mjs 改动：TRACKING_PARAMS 补推荐参数(start/code/pid/coupon/c/userCode/mwbv/invite)；新增 pickTweetLinks/MAX_LINKS_PER_TWEET=3/isSecondaryHost（每帖最多 3 链、聚合 host 排后）；canonicalize 幂等性测试带新参数通过	holds
+2027-01-01T10:48:58Z	store-contract	sync	d0c1a05	9943bdee4acc55da	读 store.mjs 改动：ingestTweet 用 pickTweetLinks 截断每帖链接（日志 单帖链接截断）；_migrateLoadedChannels 追加 _trimTweetFanout（旧数据 2082 张归档收敛，保留读优先+非聚合 host 前 3）；verify run 15/15 通过	holds
+2027-01-01T10:48:59Z	like-gate-preconditions	sync	d0c1a05	c948b9d0d458f61f	读 loop.mjs 改动：_roundGuarded 看门狗(roundTimeoutMs 默认 10min)+连续3次失败/超时即 bm.close 重置；withTimeout 包裹 wheel/evaluate/$；_checkLogin 探测失败改抛错；logout attached 模式仅清 x/twitter cookie；点赞失败重试 ≤3 次再从队尾放弃；verify run 15/15 通过	holds
+2027-01-01T10:50:11Z	like-gate-preconditions	mutate	d0c1a05	c948b9d0d458f61f	killed 3, survived 27, invalid 0. 30 planted of 785 possible, seed 1. Report in verify/mutation/like-gate-preconditions.txt	killed 3 of 30
+2027-01-01T10:50:42Z	store-contract	mutate	d0c1a05	9943bdee4acc55da	killed 6, survived 24, invalid 0. 30 planted of 393 possible, seed 1. Report in verify/mutation/store-contract.txt	killed 6 of 30
+2027-01-01T10:56:03Z	dedupe-invariants	run	d0c1a05	3e89e91366dd43fa	exit 0, 3.4 s	holds
+2027-01-01T10:56:07Z	store-contract	run	d0c1a05	9943bdee4acc55da	exit 0, 3.9 s	holds
+2027-01-01T10:56:11Z	like-gate-preconditions	run	d0c1a05	c948b9d0d458f61f	exit 0, 3.5 s	holds
+2027-01-01T10:56:14Z	parser-extraction	run	d0c1a05	8428912e237ae290	exit 0, 3.4 s	holds

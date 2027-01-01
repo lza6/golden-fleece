@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { canonicalizeUrl, channelIdFromCanonical, externalLinks } from '../server/lib/deals.mjs';
+import { canonicalizeUrl, channelIdFromCanonical, externalLinks, pickTweetLinks } from '../server/lib/deals.mjs';
 import { Store } from '../server/lib/store.mjs';
 import { Engine } from '../server/engine/loop.mjs';
 import { DEFAULT_CONFIG } from '../server/lib/config.mjs';
@@ -143,6 +143,34 @@ test('postcondition: a failed like never consumes daily quota; a duplicate like 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('postcondition: TTL keeps fresh unread channels, archives stale ones; a link dump makes at most 3 cards', () => {
+  const dir = tmpDir();
+  const s = new Store(dir, { ...DEFAULT_CONFIG, retentionDays: 2 }, null);
+  s.ingestTweet(dealTweet('5', 'https://ttl.example.com/old'));
+  const old = [...s.channels.values()][0];
+  old.lastSeenAt = new Date(Date.now() - 3 * 86400000).toISOString();
+  s.ingestTweet(dealTweet('6', 'https://ttl.example.com/fresh'));
+  assert.ok(!s.channels.has(old.id), 'stale channel is evicted after TTL');
+  assert.equal(s.channels.size, 1);
+  const dump = dealTweet('7', 'x');
+  dump.urls = ['https://a.example.com/1', 'https://t.me/c', 'https://b.example.com/2', 'https://c.example.com/3', 'https://d.example.com/4']
+    .map((u) => ({ url: 'https://t.co/x', expandedUrl: u, displayUrl: '' }));
+  const r = s.ingestTweet(dump);
+  assert.equal(r.createdIds.length, 3, 'link dump capped at 3 channels');
+  assert.ok(![...s.channels.values()].some((c) => c.host === 't.me'), 'aggregator host demoted');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('invariant: referral params never split a channel; aggregator links rank last in a dump', () => {
+  assert.equal(canonicalizeUrl('https://t.me/k?start=a_1'), canonicalizeUrl('https://t.me/k'));
+  assert.equal(canonicalizeUrl('https://example.com/p?code=ref_x'), canonicalizeUrl('https://example.com/p'));
+  const mk = (u) => { const canonical = canonicalizeUrl(u); return { raw: u, canonical, host: new URL(canonical).hostname, path: '' }; };
+  const kept = pickTweetLinks(
+    ['https://t.me/chan', 'https://a.example.com/1', 'https://b.example.com/2', 'https://c.example.com/3', 'https://d.example.com/4'].map(mk)
+  );
+  assert.deepEqual(kept.map((l) => l.host), ['a.example.com', 'b.example.com', 'c.example.com']);
+});
+
 // ---- block 3: like-gate preconditions (server/engine/loop.mjs) -----------------
 
 function engineWith(likeOverrides = {}) {
@@ -191,6 +219,21 @@ test('precondition: at most one like candidate per tweet; favorites and non-deal
 
   engine._ingest([{ ...dealTweet('11', 'https://fav.example.com/x'), favorited: true }], { op: 'HomeTimeline' });
   assert.equal(engine.likeQueue.length, 1, 'already-favorited tweet must not queue');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('precondition: daily cap parks the candidate instead of burning it; already-liked still rolls off', async () => {
+  const { dir, engine, store } = engineWith({ maxPerDay: 0 });
+  engine._ingest([dealTweet('12', 'https://cap2.example.com/x')], { op: 'HomeTimeline' });
+  assert.equal(engine.likeQueue.length, 1);
+  await engine._likeStep(null);
+  assert.equal(engine.likeQueue.length, 1, 'capped candidate must stay queued');
+  assert.equal([...store.channels.values()][0].likeState, 'pending');
+  const ch = [...store.channels.values()][0];
+  ch.likeState = 'liked';
+  await engine._likeStep(null);
+  assert.equal(engine.likeQueue.length, 0);
+  assert.equal(ch.likeState, 'skipped:already');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

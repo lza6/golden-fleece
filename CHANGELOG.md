@@ -15,7 +15,14 @@
 - **D-02 [P1]** 达日上限后不再永久清空点赞队列：`daily-cap` 与 `wait` 同等对待，候选保持 pending 留到次日额度恢复；`already` 判定提前，上限期间已赞候选照常滚出。
 - **D-04 [P2]** 点赞队列上限 200→500（`LIKE_QUEUE_MAX`）；**D-06 [P2]** 重启重建队列时超出上限/无来源的 pending 标 `skipped:queue-full`，不再永久悬挂。
 - **D-08 [P3]** 默认 interests 去掉与 deal 词重复的 3 个死项（额度/free/免费）。
-- 测试 43 → 48 项（TTL 淘汰 / 硬上限 / 5001 未读不删 / daily-cap 不清队列 / 次日恢复点赞 / 已赞滚出 / 队列重建收尾）。
+- **R2-F1 [blocker]** 引擎看门狗：`_roundGuarded` 本轮超 10 分钟（`roundTimeoutMs`）即判超时并 `bm.close()` 重置浏览器连接；`page.mouse.wheel/move`、`page.evaluate`、`page.$` 全部套 15–20s 超时；登录探测失败视为引擎故障抛出（不再误判 needLogin）；连续 3 次 round 失败同样重置。真机事故：08:50Z 起引擎卡死 feed 1.5 小时无自愈 — 修复后重启复验 round 恢复推进。
+- **R2-F2 [major]** 一条推文最多入库 3 张卡：`pickTweetLinks`（`MAX_LINKS_PER_TWEET=3`，t.me/linktr.ee 等聚合 host 排最后）；旧数据载入迁移收敛 2082 张（归档保留）；真机 40 链推文实测截为 3 张。
+- **R2-F3 [major]** attached-CDP 模式「退出 X 登录」只清 x.com/twitter.com 的 Cookie，不再清空用户日常 Chrome 全部站点 Cookie；managed 模式行为不变。
+- **R2-F4 [minor]** 看板新增「已归档」抽屉（`GET /api/archive`，最新 300 条 + 总数），TTL/上限移除的渠道有 UI 入口可查。
+- **R2-F5 [minor]** 推荐/邀请参数（start/code/pid/coupon/c/ref_code/userCode/invite/mwbv）计入追踪参数，载入迁移再合并 18 张重复卡。
+- **R2-F6 [minor]** 点赞失败重试 ≤3 次（放回队尾、15s 冷却），3 次后才 `skipped:failed`。
+- **R2-F7 [minor]** 性质台账补 3 条（TTL+链接截断 / daily-cap 不清队列 / 推荐参数与聚合排序）→ 18 项 sampled。
+- 测试 43 → 62 项（44 单测 + 18 性质台账）。
 
 ## v0.1.1 — 2027-01-01
 

@@ -1,41 +1,40 @@
 $ node verify/run.mjs
 mutate like-gate-preconditions
 files server/engine/loop.mjs
-planted 30 of 662 possible edits (sampled, seed 1, at most 30).
-killed    2. The check failed on a planted defect.
-survived  28. The check passed with the defect in place.
+planted 30 of 785 possible edits (sampled, seed 1, at most 30).
+killed    3. The check failed on a planted defect.
+survived  27. The check passed with the defect in place.
 invalid   0. The edit left code that does not parse, so it was not run.
-score     2 of 30 caught of the defects that ran, 6.7%.
+score     3 of 30 caught of the defects that ran, 10%.
 
 survivors. Each is a defect the check did not notice.
-  server/engine/loop.mjs:37  condition: !src becomes true
-  server/engine/loop.mjs:46  word: 'engine' becomes 'like'
-  server/engine/loop.mjs:50  logic: || becomes &&
-  server/engine/loop.mjs:50  number: 200 becomes 201
-  server/engine/loop.mjs:64  word: 'engine' becomes 'idle'
-  server/engine/loop.mjs:79  condition: r === 'needLogin' becomes false
-  server/engine/loop.mjs:79  word: 'needLogin' becomes 'like'
-  server/engine/loop.mjs:87  word: 'engine' becomes 'domcontentloaded'
-  server/engine/loop.mjs:87  word: 'engine' becomes 'auth'
-  server/engine/loop.mjs:118  word: 'domcontentloaded' becomes 'idle'
-  server/engine/loop.mjs:126  word: 'auth' becomes 'like'
-  server/engine/loop.mjs:150  word: 'UserAvatar-Container-' becomes 'pending'
-  server/engine/loop.mjs:150  word: 'UserAvatar-Container-' becomes 'needLogin'
-  server/engine/loop.mjs:166  condition: !prev || prev.handle !== acc.handle || prev.avatar !== acc.avatar becomes false
-  server/engine/loop.mjs:210  word: 'feed' becomes 'needLogin'
-  server/engine/loop.mjs:217  number: 0 becomes 1
-  server/engine/loop.mjs:227  boolean: false becomes true
-  server/engine/loop.mjs:239  word: 'top' becomes 'needLogin'
-  server/engine/loop.mjs:243  word: 'search' becomes 'idle'
-  server/engine/loop.mjs:249  condition: !ok becomes true
-  server/engine/loop.mjs:260  word: 'engine' becomes 'needLogin'
-  server/engine/loop.mjs:275  word: 'SearchTimeline' becomes 'pending'
-  server/engine/loop.mjs:275  word: 'SearchTimeline' becomes 'engine'
-  server/engine/loop.mjs:275  word: 'Home' becomes 'idle'
-  server/engine/loop.mjs:284  operand: delete || ch.likeState != null
-  server/engine/loop.mjs:289  word: 'pending' becomes 'domcontentloaded'
-  server/engine/loop.mjs:337  word: 'idle' becomes 'domcontentloaded'
-  server/engine/loop.mjs:350  boolean: false becomes true
+  server/engine/loop.mjs:45  operand: delete || !src
+  server/engine/loop.mjs:56  condition: this.running becomes false
+  server/engine/loop.mjs:65  word: 'idle' becomes 'needLogin'
+  server/engine/loop.mjs:76  word: 'engine' becomes 'like'
+  server/engine/loop.mjs:92  condition: r === 'needLogin' becomes false
+  server/engine/loop.mjs:105  word: 'engine' becomes 'idle'
+  server/engine/loop.mjs:105  word: 'engine' becomes 'round-timeout'
+  server/engine/loop.mjs:148  number: 120 becomes 121
+  server/engine/loop.mjs:170  boolean: false becomes true
+  server/engine/loop.mjs:190  word: 'img' becomes 'idle'
+  server/engine/loop.mjs:192  word: 'UserAvatar-Container-' becomes 'round-timeout'
+  server/engine/loop.mjs:204  condition: acc && (acc.handle || acc.name) becomes false
+  server/engine/loop.mjs:265  word: 'domcontentloaded' becomes 'needLogin'
+  server/engine/loop.mjs:265  number: 60000 becomes 60001
+  server/engine/loop.mjs:270  number: 22 becomes 23
+  server/engine/loop.mjs:273  arithmetic: * becomes /
+  server/engine/loop.mjs:273  number: 380 becomes 381
+  server/engine/loop.mjs:277  word: 'wheel' becomes 'idle'
+  server/engine/loop.mjs:292  word: 'top' becomes 'like'
+  server/engine/loop.mjs:296  word: 'search' becomes 'engine'
+  server/engine/loop.mjs:302  word: 'needLogin' becomes 'like'
+  server/engine/loop.mjs:305  number: 2000 becomes 2001
+  server/engine/loop.mjs:374  condition: gate === 'wait' || gate === 'daily-cap' becomes true
+  server/engine/loop.mjs:400  word: 'idle' becomes 'like'
+  server/engine/loop.mjs:419  word: 'domcontentloaded' becomes 'needLogin'
+  server/engine/loop.mjs:434  number: 8000 becomes 8001
+  server/engine/loop.mjs:437  word: 'like' becomes 'engine'
 
 next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
 
@@ -45,33 +44,33 @@ Edits are single and come from a fixed list, so a defect that needs two is not m
 The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
 
 every defect
-  survived  server/engine/loop.mjs:37  condition: !src becomes true
-  survived  server/engine/loop.mjs:46  word: 'engine' becomes 'like'
-  survived  server/engine/loop.mjs:50  logic: || becomes &&
-  survived  server/engine/loop.mjs:50  number: 200 becomes 201
-  survived  server/engine/loop.mjs:64  word: 'engine' becomes 'idle'
-  survived  server/engine/loop.mjs:79  condition: r === 'needLogin' becomes false
-  survived  server/engine/loop.mjs:79  word: 'needLogin' becomes 'like'
-  survived  server/engine/loop.mjs:87  word: 'engine' becomes 'domcontentloaded'
-  survived  server/engine/loop.mjs:87  word: 'engine' becomes 'auth'
-  survived  server/engine/loop.mjs:118  word: 'domcontentloaded' becomes 'idle'
-  survived  server/engine/loop.mjs:126  word: 'auth' becomes 'like'
-  survived  server/engine/loop.mjs:150  word: 'UserAvatar-Container-' becomes 'pending'
-  survived  server/engine/loop.mjs:150  word: 'UserAvatar-Container-' becomes 'needLogin'
-  survived  server/engine/loop.mjs:166  condition: !prev || prev.handle !== acc.handle || prev.avatar !== acc.avatar becomes false
-  survived  server/engine/loop.mjs:210  word: 'feed' becomes 'needLogin'
-  survived  server/engine/loop.mjs:217  number: 0 becomes 1
-  survived  server/engine/loop.mjs:227  boolean: false becomes true
-  survived  server/engine/loop.mjs:239  word: 'top' becomes 'needLogin'
-  survived  server/engine/loop.mjs:243  word: 'search' becomes 'idle'
-  survived  server/engine/loop.mjs:249  condition: !ok becomes true
-  survived  server/engine/loop.mjs:260  word: 'engine' becomes 'needLogin'
-  survived  server/engine/loop.mjs:275  word: 'SearchTimeline' becomes 'pending'
-  survived  server/engine/loop.mjs:275  word: 'SearchTimeline' becomes 'engine'
-  survived  server/engine/loop.mjs:275  word: 'Home' becomes 'idle'
-  survived  server/engine/loop.mjs:284  operand: delete || ch.likeState != null
-  survived  server/engine/loop.mjs:289  word: 'pending' becomes 'domcontentloaded'
-  killed    server/engine/loop.mjs:304  word: 'stopped' becomes 'needLogin'. exit 1
-  killed    server/engine/loop.mjs:306  word: 'daily-cap' becomes 'like'. exit 1
-  survived  server/engine/loop.mjs:337  word: 'idle' becomes 'domcontentloaded'
-  survived  server/engine/loop.mjs:350  boolean: false becomes true
+  survived  server/engine/loop.mjs:45  operand: delete || !src
+  survived  server/engine/loop.mjs:56  condition: this.running becomes false
+  survived  server/engine/loop.mjs:65  word: 'idle' becomes 'needLogin'
+  survived  server/engine/loop.mjs:76  word: 'engine' becomes 'like'
+  survived  server/engine/loop.mjs:92  condition: r === 'needLogin' becomes false
+  survived  server/engine/loop.mjs:105  word: 'engine' becomes 'idle'
+  survived  server/engine/loop.mjs:105  word: 'engine' becomes 'round-timeout'
+  survived  server/engine/loop.mjs:148  number: 120 becomes 121
+  survived  server/engine/loop.mjs:170  boolean: false becomes true
+  survived  server/engine/loop.mjs:190  word: 'img' becomes 'idle'
+  survived  server/engine/loop.mjs:192  word: 'UserAvatar-Container-' becomes 'round-timeout'
+  survived  server/engine/loop.mjs:204  condition: acc && (acc.handle || acc.name) becomes false
+  survived  server/engine/loop.mjs:265  word: 'domcontentloaded' becomes 'needLogin'
+  survived  server/engine/loop.mjs:265  number: 60000 becomes 60001
+  survived  server/engine/loop.mjs:270  number: 22 becomes 23
+  survived  server/engine/loop.mjs:273  arithmetic: * becomes /
+  survived  server/engine/loop.mjs:273  number: 380 becomes 381
+  survived  server/engine/loop.mjs:277  word: 'wheel' becomes 'idle'
+  survived  server/engine/loop.mjs:292  word: 'top' becomes 'like'
+  survived  server/engine/loop.mjs:296  word: 'search' becomes 'engine'
+  survived  server/engine/loop.mjs:302  word: 'needLogin' becomes 'like'
+  survived  server/engine/loop.mjs:305  number: 2000 becomes 2001
+  killed    server/engine/loop.mjs:332  word: 'new' becomes 'like'. exit 1
+  killed    server/engine/loop.mjs:356  word: 'disabled' becomes 'engine'. exit 1
+  killed    server/engine/loop.mjs:364  word: 'ok' becomes 'needLogin'. exit 1
+  survived  server/engine/loop.mjs:374  condition: gate === 'wait' || gate === 'daily-cap' becomes true
+  survived  server/engine/loop.mjs:400  word: 'idle' becomes 'like'
+  survived  server/engine/loop.mjs:419  word: 'domcontentloaded' becomes 'needLogin'
+  survived  server/engine/loop.mjs:434  number: 8000 becomes 8001
+  survived  server/engine/loop.mjs:437  word: 'like' becomes 'engine'

@@ -52,8 +52,8 @@
 
 ## 3. 真实验证结果（本轮前已完成，证据在 evidence/）
 
-- 单测 `node --test "test/*.test.mjs"`：**33/33**（全量 `node --test` 48/48；Node 24.22.3）
-- verify 性质：`node verify/run.mjs` **15/15**，ledger 4 行 holds
+- 单测 `node --test "test/*.test.mjs"`：**44/44**（全量 `node --test` 62/62；Node 24.22.3）
+- verify 性质：`node verify/run.mjs` **18/18**，ledger 4 行 holds
 - 真实调用：**20/20**（含 bad-json→400、GET /api/control→405、evil-origin→403、burst 20）
 - UI 按钮级：**25/25**；100x shots：**0 broken / 55329 元素**
 - E2E：**10/10**（VBS 停/启、clone 空实例、状态恢复）
@@ -91,3 +91,17 @@
 | D-05 批量已读/热度排序 | P2 | 排期下迭代 | — | ⏳ 已排期 |
 | D-07 axe 可访问性扫描 | P2 | 排期下迭代 | — | ⏳ 已排期 |
 | D-09 likeState 魔法字串 | P3 | 待办池（纯风格重构，无行为变化） | — | ⏳ 待办池 |
+
+## 7. 判官 round 2（独立 subagent opus；HEAD d0c1a05）与修复
+
+判官结论：Ready to ship: **no**；blocker 1 / major 2 / minor 4；triage 见 `.100x/review/triage.md`（7 accept 全修）。
+
+| 发现 | 级别 | 修复 | 验证 |
+|---|---|---|---|
+| F1 引擎卡死 feed 1.5h 无自愈（真机事故：08:50Z 起 rounds 停在 206） | blocker | `_roundGuarded` 看门狗（`roundTimeoutMs` 默认 10min）+ `withTimeout` 套 wheel/move/evaluate/$ + 登录探测失败抛错 + 连续 3 次失败重置浏览器（`bm.close()`，attached 只断开不杀 Chrome） | 新测 7 项；真机重启（10:45Z）后 rounds 206→207 推进、采集恢复 |
+| F2 一帖拆 50 张卡（75% 卡来自多链帖） | major | `pickTweetLinks` 每帖 ≤3 链（聚合 host 排后）；旧数据迁移收敛 `dropped 2082` 归档保留 | 新测 4 项；真机 40 链推文截为 3 |
+| F3 attached 模式 logout 清全站 Cookie | major | attached 仅逐条清 x.com/twitter.com Cookie；managed 清整个专用配置 | 单测 |
+| F4 归档无 UI 入口 | minor | `GET /api/archive` + 看板「已归档」抽屉（web dist 重建） | HTTP `total=2082 items=300` + 浏览器验收 |
+| F5 推荐码参数拆卡 | minor | TRACKING_PARAMS +9（start/code/pid/coupon/c/ref_code/userCode/invite/mwbv）；迁移再合并 18 | 单测 + 迁移日志 |
+| F6 点赞失败永久 skip | minor | 失败放回队尾重试 ≤3 次（15s 冷却），3 次后才 skipped:failed | 单测 |
+| F7 mutation 击杀率弱 | minor | `properties.test.mjs` 15→18 项（TTL+截断 / daily-cap 不清队列 / 推荐参数+聚合排序）+ mutate 复跑 | `verify/mutation/*.txt` |

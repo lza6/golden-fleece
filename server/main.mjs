@@ -39,6 +39,7 @@ function metaSnapshot() {
     config: {
       port: cfg.port,
       maxChannels: cfg.maxChannels,
+      retentionDays: cfg.retentionDays,
       keywords: cfg.keywords,
       interests: cfg.interests,
       like: cfg.like,
@@ -200,6 +201,29 @@ const server = http.createServer(async (req, res) => {
         'Content-Disposition': `attachment; filename="golden-fleece-snapshot.html"`,
       });
       return res.end(html);
+    }
+    if (req.method === 'GET' && pathname === '/api/archive') {
+      // archived = channels dropped by TTL / hard cap; the drawer shows the newest 300
+      const dir = path.join(DATA_DIR, 'archive');
+      let items = [];
+      try {
+        const files = fs.readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).sort();
+        for (const f of files) {
+          for (const line of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) {
+            if (!line.trim()) continue;
+            try { items.push(JSON.parse(line)); } catch { /* skip torn line */ }
+          }
+        }
+      } catch { /* no archive yet */ }
+      const total = items.length;
+      items = items.slice(-300).reverse().map((ch) => ({
+        url: ch.url || ch.canonicalUrl || '',
+        host: ch.host || '',
+        path: ch.path || '',
+        summary: String(ch.summary || '').slice(0, 200),
+        firstSeenAt: ch.firstSeenAt || '',
+      }));
+      return json(res, 200, { total, items });
     }
     if (req.method === 'GET' && pathname === '/api/events') {
       res.writeHead(200, {
