@@ -16,7 +16,20 @@
 | B2 | 压测 SSE | 同上 | 30 并发 9.8s，120 帧，全部连接存活 | `evidence/bench.json` |
 | B3 | 压测纯逻辑 | 同上 | ingest 18 868 ops/s（3000 条 159ms，heap +5.3MB）；parser 0.39ms/屏（35 条） | `evidence/bench.json` |
 | R1 | 独立复审（claude -p 分块） | 22 块 / 完成 14 块 | 3×FAIL → 2 个真 P1 已修 + 1 误报；63 findings 已 triage | `evidence/code-review/SUMMARY.md` |
-| R2 | 100x 判官（subagent opus） | `100x review-call` → Agent subagent | 见 `.100x/review/findings.md` 与 `.100x/review/triage.md` | 运行中/完成后归档 |
+| R2 | 100x 判官 round 2（subagent opus，HEAD d0c1a05） | `100x brief` → 判官 → `triage.md` → `100x triage` | 7 findings（1 blocker/2 major/4 minor）7 accept 全修（1401804）；round 3（UI/UX）运行中 | `.100x/review/round-2/`、`.100x/review/triage.md` |
+
+## Seam Registry（接缝登记）
+
+任何改动触达下列接缝 → 标记待复测 → 重跑对应测试后才能恢复 locked。
+
+| 接缝 | 模块A | 模块B | 契约描述 | 最后验证 | 状态 | 关联证据 |
+|---|---|---|---|---|---|---|
+| capture→parser→store | capture.mjs / parser.mjs | store.mjs | extractTweets 产 {id,text,urls,favorited,...}；ingestTweet 需 dealHits>0 且 score≥3；每帖 ≤3 链 | 2027-01-01 | locked | `node --test`（parser/store/real-fixture 44 项） |
+| engine→store（点赞） | loop.mjs | store.mjs | likeState 枚举 liked/pending/skipped:*；recordLike 幂等且失败不占额度；daily-cap/wait 不消费队列；失败重试 ≤3 | 2027-01-01 | locked | verify `like-gate-preconditions` + engine-like 测试 |
+| engine↔browser（自愈） | loop.mjs | browser.mjs | bm.ensure() 返回 {context,page,mode}；bm.close() 置空并关/断（attached 只断 CDP）；看门狗超时/3 连败调用 | 2027-01-01 | locked | engine-like 看门狗测试 4 项 |
+| store↔archive↔api | store.mjs `_archive` | main.mjs `/api/archive` | archive 行 = channel 对象 jsonl；端点返回 {total, items≤300}（url/host/path/summary/firstSeenAt） | 2027-01-01 | locked | 实测 total=2082 items=300 + 浏览器抽屉验收 |
+| api↔web（SSE/命令） | main.mjs | web/dist（App.vue） | SSE 帧 state/meta/channels/removed/log；POST /api/read|config|control 返回 {ok}；错误 toast | 2027-01-01 | locked | realcalls 20/20（v0.1.1）+ 归档抽屉浏览器验收（v0.1.2）；realcalls 21 项待复跑 |
+| web/src↔web/dist | web/src/App.vue+styles.css | web/dist/assets | vite build 产物入库，页面加载即新 UI | 2027-01-01 | locked | build:web 成功 + 浏览器实点 |
 
 ## 未自动化 / 人工项
 - 真实 X 登录（需要用户手输账号密码/2FA）——已由用户完成一次，登录态持久化。
