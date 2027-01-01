@@ -8,6 +8,16 @@
 - **B-07** 启动器依赖安装优先 `npm ci --omit=dev`（按 lock 严格复现），失败回退 `npm install`。
 - **B-08** 新增 `GET /api/health` 轻量探活（pid/uptime/rss/engine/browser）；`launch.mjs alive()` 改打它，不再为探活下载 6MB `/api/state`。
 - 测试 62 → 64（46 单测 + 18 性质台账）；realcalls 矩阵 20 → 22（+archive +health，待复跑）。
+- **R3-F1 [blocker]** 「全部」页签排序去掉 read 维度：打开/复制/标已读后卡片留在原位只变暗 + ✓已看徽标，不再跳到列表尾部。
+- **R3-F2 [major]** 筛选/搜索 0 结果时显示「没有匹配的渠道 + 清空筛选」，不再误显首次引导空态。
+- **R3-F3 [minor]** 一条推文只建一张主卡：其余链接挂卡内「同帖链接」（`altLinks` ≤5）；旧数据迁移再收敛 900 张（归档保留）。
+- **R3-F4 [minor]** `--faint` #6e6a62→#928e85（对比度 3.36→5.5+，达 AA）；来源行/展开全文/设置说明等次要文字更可读。
+- **R3-F5 [minor]** 落地页 FAQ 更新（TTL 2 天归档 / 硬上限 20000 / 日志 7 天）+ 新看板实拍截图；`npm run build:site` 重建 docs/。
+- **R3-F6 [minor]** 四个抽屉改 dialog 语义（role=dialog aria-modal）：打开焦点进入关闭键、Esc 关闭、关闭归还焦点给触发按钮。
+- **R3-F7 [minor]** SSE 断连显示「连接已断开，正在重试」横幅（onopen 清除）。
+- **R3-F8 [nit]** 390px 窄屏：顶栏收敛为 2 行（隐藏账号文字）、标签单行横滚、触控目标 44px。
+- **R3-F9 [nit]** 「退出程序」「退出 X 登录」二次点击确认（3 秒窗口）。
+- 真机复验：realcalls 22/22；浏览器实点 F1/F2/F3/F6/F8/F9；迁移 dropped 900；64 测试全绿。
 
 ## v0.1.2 — 2027-01-01（round-1 判官 findings + 处刑审查 P1 修复）
 

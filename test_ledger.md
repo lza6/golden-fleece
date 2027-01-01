@@ -7,7 +7,7 @@
 | U1 | 单元测试（46 项） | `node --test "test/*.test.mjs"`（全量 `node --test` 64 项） | 46 pass / 0 fail（全量 64/64） | 终端输出（v0.1.3：+夜间静默不清队列、+大库写盘节流边界） |
 | U2 | 性质台账 sampled（18 项，4 行） | `node verify/run.mjs` | 18 pass / 0 fail；4 行 ledger `holds` | `verify/ledger.tsv`、`verify/red/*.txt`、`verify/mutation/*.txt` |
 | U3 | mutate 注入（v0.1.2 复跑 3 行） | `100x verify mutate <id> --max 30` | like-gate 4/30、store-contract 6/30、dedupe-invariants 7/30（sampled，seed 1，行号漂移后样本不同） | `verify/mutation/*.txt` |
-| C1 | 真实调用矩阵（22 项） | `scratch/realcalls.ps1`（→ `/api/state` `/api/archive` `/api/health` 等） | 20/20（v0.1.1）；22 项待 v0.1.3 复跑 | `evidence/realcalls/realcalls.json` |
+| C1 | 真实调用矩阵（22 项） | `scratch/realcalls.ps1`（→ `/api/state` `/api/archive` `/api/health` 等） | **22/22 pass**（v0.1.3，2027-01-01 22:2x） | `evidence/realcalls/realcalls.json` |
 | C2 | SSE 帧契约 | 浏览器 EventSource 8s 统计 | init state 6.0MB ×1；meta ~983B；read→channels 1 条 | `evidence/ui-acceptance.json` sse 检查 |
 | E1 | 真实 E2E（10 步） | 停止金羊毛.vbs → clone 空实例 → 金羊毛.vbs → 状态恢复 | 全过（登录态/已读/渠道保留；真机继续抓取） | `evidence/e2e.json` |
 | I1 | UI 按钮级验收（25 项） | MCP Chrome evaluate 脚本 | 25/25 pass | `evidence/ui-acceptance.json` + `evidence/shots/*.png` |

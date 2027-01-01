@@ -112,10 +112,9 @@ test('canonicalizeUrl strips referral/invite params seen splitting one channel',
   assert.equal(canonicalizeUrl('https://example.com/watch?v=1&id=2&list=3'), 'https://example.com/watch?id=2&list=3&v=1');
 });
 
-test('pickTweetLinks caps a link-dump tweet at 3 channels, aggregators last', () => {
+test('pickTweetLinks: one card per tweet — a link dump keeps only its best link', () => {
   const mk = (u) => ({ raw: u, canonical: canonicalizeUrl(u), host: hostOf(canonicalizeUrl(u)), path: pathDisplayOf(canonicalizeUrl(u)) });
-  const small = [mk('https://a.example.com/1'), mk('https://t.me/chan')];
-  assert.equal(pickTweetLinks(small).length, 2); // small tweets keep everything
+  assert.equal(pickTweetLinks([mk('https://a.example.com/1')]).length, 1);
   const dump = [
     mk('https://t.me/chan'),
     mk('https://a.example.com/1'),
@@ -125,5 +124,5 @@ test('pickTweetLinks caps a link-dump tweet at 3 channels, aggregators last', ()
     mk('https://d.example.com/4'),
   ];
   const kept = pickTweetLinks(dump);
-  assert.deepEqual(kept.map((l) => l.host), ['a.example.com', 'b.example.com', 'c.example.com']);
+  assert.deepEqual(kept.map((l) => l.host), ['a.example.com']); // aggregators demoted, only the primary survives
 });

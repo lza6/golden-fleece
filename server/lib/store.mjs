@@ -5,6 +5,13 @@ import { canonicalizeUrl, channelIdFromCanonical, externalLinks, hostOf, pathDis
 
 const SEEN_CAP = 30000;
 
+function mergeAltLinks(ch, urls) {
+  if (!Array.isArray(ch.altLinks)) ch.altLinks = [];
+  for (const u of urls) {
+    if (u && u !== ch.canonicalUrl && ch.altLinks.length < 5 && !ch.altLinks.includes(u)) ch.altLinks.push(u);
+  }
+}
+
 export class Store {
   constructor(dataDir, cfg, logger) {
     this.dir = dataDir;
@@ -126,7 +133,9 @@ export class Store {
           Number(!a.read) - Number(!b.read) ||
           String(a.firstSeenAt).localeCompare(String(b.firstSeenAt))
       );
+      const keep = group[0];
       for (const ch of group.slice(MAX_LINKS_PER_TWEET)) {
+        if (ch.canonicalUrl) mergeAltLinks(keep, [ch.canonicalUrl]);
         this.channels.delete(ch.id);
         this._archive(ch);
         dropped++;
@@ -203,8 +212,14 @@ export class Store {
       return { status: 'rejected', channels: [], score, hits };
     }
     const links = pickTweetLinks(allLinks);
+    // the other links of this tweet stay visible on the card instead of making
+    // their own near-identical cards
+    const altLinks = allLinks
+      .filter((l) => !links.some((k) => k.canonical === l.canonical))
+      .map((l) => l.canonical)
+      .slice(0, 5);
     if (links.length < allLinks.length) {
-      this.log?.info('store', '单帖链接截断', { tweetId: tweet.id, links: allLinks.length, kept: links.length });
+      this.log?.info('store', '单帖链接截断', { tweetId: tweet.id, links: allLinks.length, kept: links.length, alts: altLinks.length });
     }
 
     st.dealsFound++;
@@ -229,6 +244,7 @@ export class Store {
         ch.lastSeenAt = nowIso();
         ch.score = Math.max(ch.score, score);
         for (const h of hits) if (!ch.tags.includes(h)) ch.tags.push(h);
+        if (altLinks.length) mergeAltLinks(ch, altLinks);
         if (isNewSource) this.log?.info('store', '去重合并', { id, host: ch.host, tweetId: tweet.id, sources: ch.sources.length });
         channels.push(ch);
       } else {
@@ -246,6 +262,7 @@ export class Store {
           read: false,
           readAt: null,
           likeState: null, // null | pending | liked | skipped:<reason>
+          altLinks,
           firstSeenAt: nowIso(),
           lastSeenAt: nowIso(),
         };

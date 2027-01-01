@@ -138,3 +138,19 @@
 | B-06 | `.cmd` 启动器（VBScript 弃用预案） | 低风险；Win10 无迫切性 | ⏳ backlog |
 
 停止条件：本轮采纳 5 条（B-01/02/12/07/08）已实施；其余入 backlog（B-09/10/11 判官后评估，B-03/04/05/06 排期），无新增高价值项即停。
+
+## 10. 判官 round 3（UI/UX lens，opus/max，HEAD 1991e2f）与修复
+
+判官结论：Ready to ship: **no**；blocker 1 / major 1 / minor 5 / nit 2；17 条历史修复全部复验 fixed。triage：**9 accept 全修**。
+
+| 发现 | 级别 | 修复 | 验证 |
+|---|---|---|---|
+| F1 已读卡在「全部」里跳走（看过的渠道换不了颜色） | blocker | `channels` 排序去掉 read 维度：已在原位只变暗 + ✓已看徽标 | 浏览器实点：index 0→0、read class、read-badge；已恢复未读 |
+| F2 搜索/筛选 0 结果误显首次引导 | major | `state.channels.length===0` 才首次引导；否则「没有匹配的渠道 + 清空筛选」 | 浏览器实点：zzzznotfound → 空态 + 清空恢复 200 卡 |
+| F3 同帖 2–3 张卡重复 | minor | 一帖一卡：`MAX_LINKS_PER_TWEET=1` + `altLinks`(≤5) + `mergeAltLinks`；迁移再收敛 dropped 900 归档 | 5 处测试改断言；卡内「同帖链接 groq.com」实见；557 卡带 altLinks |
+| F4 次要文字对比度 3.36:1 | minor | `--faint` #6e6a62 → #928e85（≈5.5:1 达 AA） | 亮度计算 + 视觉 |
+| F5 落地页 FAQ 过时 + 旧截图 | minor | FAQ 改 TTL 2 天/上限 20000/夜间静默；重截 1554 宽新看板 → site/public/screenshot.png；build:site | docs/index.html 重渲染 7511B |
+| F6 抽屉非对话框 | minor | 四抽屉 `role=dialog aria-modal`；打开焦点进关闭键、Esc 关、关闭还焦点给触发键 | 浏览器实点：focusInDrawer=true、Esc 关、focusBack=true |
+| F7 断线无提示 | minor | `connected` ref + onerror/onopen；断线横幅「连接已断开，正在重试」 | 代码确认（未断线实测） |
+| F8 窄屏 3 行/触控小 | nit | 顶栏隐藏账号文字（2 行）、chips 单行横滚、44px 触控 | 390×844 实测：topbar 143→117、首卡 524→361、44px、overflow 0 |
+| F9 危险按钮无确认 | nit | 退出程序/退出 X 登录 二次点击确认（3s） | 浏览器实点文案「再点一次确认退出」 |

@@ -46,7 +46,7 @@ test('ingest: a new deal channel enqueues exactly one like candidate per tweet',
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('ingest: one tweet with two new links queues one like, second channel marked skipped', () => {
+test('ingest: one tweet makes one channel and queues one like; extra links ride along as alt links', () => {
   const { dir, engine, store } = makeEngine();
   engine.running = true;
   engine._ingest([{
@@ -55,10 +55,11 @@ test('ingest: one tweet with two new links queues one like, second channel marke
     urls: [{ expandedUrl: 'https://a.example.com/1' }, { expandedUrl: 'https://b.example.com/2' }],
     favorited: false, metrics: {},
   }], { op: 'HomeTimeline' });
-  assert.equal(store.channels.size, 2);
+  assert.equal(store.channels.size, 1);
   assert.equal(engine.likeQueue.length, 1);
-  const states = [...store.channels.values()].map((c) => c.likeState).sort();
-  assert.deepEqual(states, ['pending', 'skipped:same-tweet']);
+  const ch = [...store.channels.values()][0];
+  assert.equal(ch.likeState, 'pending');
+  assert.deepEqual(ch.altLinks, ['https://b.example.com/2']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

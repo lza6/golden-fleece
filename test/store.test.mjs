@@ -132,19 +132,22 @@ test('eviction: hard cap still bounds the store, dropping the oldest by lastSeen
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('ingest: a link-dump tweet fans out to at most 3 channels, aggregators last', () => {
+test('ingest: one tweet makes one card; its other links become alt links on it', () => {
   const dir = tmpDir();
   const store = new Store(dir, { ...DEFAULT_CONFIG }, null);
   const tw = dealTweet('70', 'x');
   tw.urls = ['https://t.me/chan', 'https://a.example.com/1', 'https://b.example.com/2', 'https://c.example.com/3', 'https://d.example.com/4']
     .map((u) => ({ url: 'https://t.co/x', expandedUrl: u, displayUrl: '' }));
   const r = store.ingestTweet(tw);
-  assert.equal(r.createdIds.length, 3);
-  assert.deepEqual([...store.channels.values()].map((c) => c.host).sort(), ['a.example.com', 'b.example.com', 'c.example.com']);
+  assert.equal(r.createdIds.length, 1);
+  const ch = [...store.channels.values()][0];
+  assert.equal(ch.host, 'a.example.com'); // best link wins, aggregator demoted
+  assert.equal(ch.altLinks.length, 4);
+  assert.ok(ch.altLinks.includes('https://t.me/chan'));
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('migration: an old tweet that fanned out to 5 cards is trimmed to 3 on load', () => {
+test('migration: an old tweet fan-out collapses to one card with alt links', () => {
   const dir = tmpDir();
   const store = new Store(dir, { ...DEFAULT_CONFIG }, null);
   const now = new Date().toISOString();
@@ -163,8 +166,11 @@ test('migration: an old tweet that fanned out to 5 cards is trimmed to 3 on load
   }
   store.flush();
   const re = new Store(dir, { ...DEFAULT_CONFIG }, null);
-  assert.equal(re.channels.size, 3);
-  assert.deepEqual([...re.channels.values()].map((c) => c.host).sort(), ['a.example.com', 'b.example.com', 'c.example.com']);
+  assert.equal(re.channels.size, 1);
+  const kept = [...re.channels.values()][0];
+  assert.equal(kept.host, 'a.example.com');
+  assert.equal(kept.altLinks.length, 4);
+  assert.ok(kept.altLinks.includes('https://t.me/p1'));
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

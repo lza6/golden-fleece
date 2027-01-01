@@ -7,7 +7,7 @@
   --border-soft: #1e2026;
   --text: #eceae6;
   --muted: #9b968c;
-  --faint: #6e6a62;
+  --faint: #928e85;
   --gold: #f2b62d;
   --gold-strong: #ffcb4f;
   --gold-soft: rgba(242, 182, 45, 0.12);
@@ -286,6 +286,11 @@ main { max-width: 940px; margin: 0 auto; padding: 18px 16px 120px; }
 .arch-sum { margin: 4px 0; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
 .arch-item .t, .drawer-head .t { color: var(--faint); font-size: 11.5px; font-weight: 400; }
 
+.alt-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-size: 12px; }
+.alt-label { color: var(--muted); }
+.alt-links a { color: var(--gold-strong); text-decoration: none; }
+.alt-links a:hover { text-decoration: underline; }
+
 /* ---------- account ---------- */
 
 .account-chip {
@@ -355,5 +360,11 @@ main { max-width: 940px; margin: 0 auto; padding: 18px 16px 120px; }
   .stat-chip { padding: 5px 9px; font-size: 11.5px; }
   .summary { font-size: 13.5px; }
   .actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
-  .act { justify-content: center; padding: 8px 10px; }
+  .act { justify-content: center; padding: 8px 10px; min-height: 44px; }
+  .account-chip-text { display: none; }
+  .account-chip { padding: 3px 5px 3px 3px; }
+  .icon-btn { width: 44px; height: 44px; }
+  .tab { min-height: 44px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  .chip { min-height: 44px; flex: none; }
 }

@@ -79,3 +79,9 @@ ts	id	event	commit	hash	note	result
 2027-01-01T12:01:41Z	parser-extraction	run	1947070	8428912e237ae290	exit 0, 4.5 s	holds
 2027-01-01T12:01:46Z	store-contract	sync	1947070	aeccc9318f3179c6	读 store.mjs 改动：_saveDelay() 大库(>2000)写盘节流 2500→15000ms；_writeAtomic 加 {flush:true} fsync。新测 saveDelay 边界 2 项断言；verify run 18/18 通过	holds
 2027-01-01T12:01:47Z	like-gate-preconditions	sync	1947070	7b046d6cef12984c	读 loop.mjs 改动：_likeGate 新增 quietHours 夜间静默(默认 [0,7]) 返回 'quiet'；_likeStep 对 quiet 与 wait/daily-cap 同等待遇不消费队列。新测 quiet 不清队列 + engineWith 测试助手 quietHours:[] 保持确定性；verify run 18/18 通过	holds
+2027-01-01T14:31:23Z	dedupe-invariants	run	1991e2f	ee22d6509be3dfb0	exit 0, 3.3 s	holds
+2027-01-01T14:31:26Z	store-contract	run	1991e2f	947d3846dcf3b67f	exit 0, 3.2 s	holds
+2027-01-01T14:31:29Z	like-gate-preconditions	run	1991e2f	7b046d6cef12984c	exit 0, 3.2 s	holds
+2027-01-01T14:31:32Z	parser-extraction	run	1991e2f	8428912e237ae290	exit 0, 3.1 s	holds
+2027-01-01T14:31:36Z	dedupe-invariants	sync	1991e2f	ee22d6509be3dfb0	读 deals.mjs 改动：MAX_LINKS_PER_TWEET 3→1（一帖一卡）；pickTweetLinks 仍优先非聚合 host；推荐参数归一未变。verify run 18/18 通过	holds
+2027-01-01T14:31:36Z	store-contract	sync	1991e2f	947d3846dcf3b67f	读 store.mjs 改动：ingestTweet 一帖一卡 + altLinks（其余链接 canonical 至多 5 挂卡）；mergeAltLinks 合并；_trimTweetFanout 收敛到 1 并把被删卡 url 折入 altLinks（真机 dropped 900）。verify run 18/18 通过	holds

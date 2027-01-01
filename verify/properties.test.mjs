@@ -143,7 +143,7 @@ test('postcondition: a failed like never consumes daily quota; a duplicate like 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('postcondition: TTL keeps fresh unread channels, archives stale ones; a link dump makes at most 3 cards', () => {
+test('postcondition: TTL keeps fresh unread channels, archives stale ones; a link dump makes one card with alt links', () => {
   const dir = tmpDir();
   const s = new Store(dir, { ...DEFAULT_CONFIG, retentionDays: 2 }, null);
   s.ingestTweet(dealTweet('5', 'https://ttl.example.com/old'));
@@ -156,8 +156,10 @@ test('postcondition: TTL keeps fresh unread channels, archives stale ones; a lin
   dump.urls = ['https://a.example.com/1', 'https://t.me/c', 'https://b.example.com/2', 'https://c.example.com/3', 'https://d.example.com/4']
     .map((u) => ({ url: 'https://t.co/x', expandedUrl: u, displayUrl: '' }));
   const r = s.ingestTweet(dump);
-  assert.equal(r.createdIds.length, 3, 'link dump capped at 3 channels');
-  assert.ok(![...s.channels.values()].some((c) => c.host === 't.me'), 'aggregator host demoted');
+  assert.equal(r.createdIds.length, 1, 'one tweet makes one card');
+  const card = s.channels.get(r.createdIds[0]);
+  assert.equal(card.host, 'a.example.com', 'aggregator host demoted, best link wins');
+  assert.equal(card.altLinks.length, 4, 'other links survive as alt links on the card');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -168,7 +170,7 @@ test('invariant: referral params never split a channel; aggregator links rank la
   const kept = pickTweetLinks(
     ['https://t.me/chan', 'https://a.example.com/1', 'https://b.example.com/2', 'https://c.example.com/3', 'https://d.example.com/4'].map(mk)
   );
-  assert.deepEqual(kept.map((l) => l.host), ['a.example.com', 'b.example.com', 'c.example.com']);
+  assert.deepEqual(kept.map((l) => l.host), ['a.example.com']);
 });
 
 // ---- block 3: like-gate preconditions (server/engine/loop.mjs) -----------------
@@ -214,7 +216,7 @@ test('precondition: at most one like candidate per tweet; favorites and non-deal
     urls: [{ expandedUrl: 'https://a.example.com/1' }, { expandedUrl: 'https://b.example.com/2' }],
     favorited: false, metrics: {},
   }], { op: 'HomeTimeline' });
-  assert.equal(store.channels.size, 2);
+  assert.equal(store.channels.size, 1, 'one tweet makes one card');
   assert.equal(engine.likeQueue.length, 1);
 
   engine._ingest([{ ...dealTweet('11', 'https://fav.example.com/x'), favorited: true }], { op: 'HomeTimeline' });

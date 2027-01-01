@@ -23,6 +23,13 @@ const newIds = reactive(new Set());
 const expandedIds = reactive(new Set());
 const shuttingDown = ref(false);
 const logBox = ref(null);
+const connected = ref(true);
+const confirmShutdown = ref(false);
+const confirmLogout = ref(false);
+const drawerClose = ref(null);
+let confirmShutdownTimer = null;
+let confirmLogoutTimer = null;
+let lastFocusEl = null;
 
 const knownIds = new Set();
 const channelIndex = new Map(); // id -> array index inside state.channels
@@ -138,7 +145,8 @@ function connect() {
       if (logs.value.length > 600) logs.value.splice(0, logs.value.length - 600);
     } catch { /* ignore */ }
   });
-  es.onerror = () => { /* EventSource retries automatically */ };
+  es.onerror = () => { connected.value = false; }; // EventSource keeps retrying on its own
+  es.onopen = () => { connected.value = true; };
 }
 
 onMounted(async () => {
@@ -148,8 +156,12 @@ onMounted(async () => {
     logs.value = j.lines || [];
   } catch { /* server might still be booting */ }
   connect();
+  window.addEventListener('keydown', onKeydown);
 });
-onBeforeUnmount(() => es?.close());
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown);
+  es?.close();
+});
 
 const statusKind = computed(() => {
   if (state.engine.needLogin) return 'login';
@@ -178,9 +190,8 @@ const channels = computed(() => {
       `${c.host} ${c.path || ''} ${c.summary || ''} ${(c.tags || []).join(' ')}`.toLowerCase().includes(q)
     );
   }
-  return [...list].sort(
-    (a, b) => Number(a.read) - Number(b.read) || new Date(b.firstSeenAt) - new Date(a.firstSeenAt)
-  );
+  // read cards keep their place and just dim (the tabs do the read/unread split)
+  return [...list].sort((a, b) => new Date(b.firstSeenAt) - new Date(a.firstSeenAt));
 });
 
 const visibleChannels = computed(() => channels.value.slice(0, visibleLimit.value));
@@ -358,6 +369,59 @@ async function shutdown() {
   toast('金羊毛已退出，可以关闭此页面');
 }
 
+function clearFilters() {
+  query.value = '';
+  activeTag.value = '';
+  tab.value = 'all';
+}
+
+function altHost(u) {
+  try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; }
+}
+
+function confirmShutdownClick() {
+  if (shuttingDown.value) return;
+  if (!confirmShutdown.value) {
+    confirmShutdown.value = true;
+    clearTimeout(confirmShutdownTimer);
+    confirmShutdownTimer = setTimeout(() => (confirmShutdown.value = false), 3000);
+    return;
+  }
+  confirmShutdown.value = false;
+  shutdown();
+}
+
+async function confirmLogoutClick() {
+  if (!confirmLogout.value) {
+    confirmLogout.value = true;
+    clearTimeout(confirmLogoutTimer);
+    confirmLogoutTimer = setTimeout(() => (confirmLogout.value = false), 3000);
+    return;
+  }
+  confirmLogout.value = false;
+  await control('logout');
+}
+
+// drawers behave as dialogs: Esc closes, focus enters on open and returns to the trigger
+function onKeydown(e) {
+  if (e.key !== 'Escape') return;
+  if (showAccount.value) showAccount.value = false;
+  else if (showSettings.value) showSettings.value = false;
+  else if (showLogs.value) showLogs.value = false;
+  else if (showArchive.value) showArchive.value = false;
+}
+watch([showAccount, showSettings, showLogs, showArchive], (now, prev) => {
+  const openNow = now.some(Boolean);
+  const openBefore = prev.some(Boolean);
+  if (openNow && !openBefore) {
+    lastFocusEl = document.activeElement;
+    nextTick(() => drawerClose.value?.focus?.());
+  } else if (!openNow && openBefore) {
+    lastFocusEl?.focus?.();
+    lastFocusEl = null;
+  }
+});
+
 watch(
   () => logs.value.length,
   async () => {
@@ -453,6 +517,9 @@ watch(
       <span class="grow">最近一次出错：{{ state.engine.lastError }}</span>
       <button class="btn btn-ghost" @click="control('start')">重试</button>
     </div>
+    <div v-if="!connected" class="banner" role="status">
+      <span class="grow">与本地服务的连接已断开，正在重试…（页面数据可能已停止更新）</span>
+    </div>
 
     <div class="filters">
       <div class="tabs" role="tablist">
@@ -514,6 +581,11 @@ watch(
             <span v-for="tag in ch.tags" :key="tag" class="tag">{{ tag }}</span>
           </div>
 
+          <div v-if="ch.altLinks?.length" class="alt-links">
+            <span class="alt-label">同帖链接</span>
+            <a v-for="u in ch.altLinks" :key="u" :href="u" target="_blank" rel="noopener noreferrer">{{ altHost(u) }}</a>
+          </div>
+
           <div class="card-foot">
             <div class="src">
               <span v-if="ch.sources?.[0]">@{{ ch.sources[0].handle || '未知' }} · {{ viaLabel(ch.sources[0].via) }} · {{ timeAgo(ch.firstSeenAt) }}</span>
@@ -549,7 +621,7 @@ watch(
     </template>
 
     <template v-else-if="state.loaded">
-      <div class="empty">
+      <div v-if="!state.channels.length" class="empty">
         <h3>还没有羊毛渠道</h3>
         <p v-if="!state.engine.running">点击右上角「开始采集」。</p>
         <p v-else>引擎正在跑，抓到第一条羊毛帖后这里就会冒出来。</p>
@@ -559,6 +631,11 @@ watch(
           3. 回来等着——刷「为你推荐」+ 轮搜关键词 + 自动点赞都在后台跑
         </div>
       </div>
+      <div v-else class="empty">
+        <h3>没有匹配的渠道</h3>
+        <p>当前筛选下没有结果{{ query.trim() ? `（搜索「${query.trim()}」）` : '' }}。库里还有 {{ state.channels.length }} 条渠道。</p>
+        <button class="btn btn-ghost" @click="clearFilters">清空筛选</button>
+      </div>
     </template>
 
     <div v-else class="empty"><p>正在连接金羊毛服务…</p></div>
@@ -567,10 +644,10 @@ watch(
   <!-- account drawer -->
   <template v-if="showAccount">
     <div class="overlay" @click="showAccount = false"></div>
-    <aside class="drawer" aria-label="账号管理">
+    <aside class="drawer" aria-label="账号管理" role="dialog" aria-modal="true">
       <div class="drawer-head">
         <h2>账号管理</h2>
-        <button class="icon-btn" @click="showAccount = false" title="关闭">✕</button>
+        <button class="icon-btn" ref="drawerClose" @click="showAccount = false" title="关闭">✕</button>
       </div>
       <div class="drawer-body">
         <div class="account-hero">
@@ -598,7 +675,7 @@ watch(
 
         <div class="drawer-actions">
           <button class="btn btn-gold" @click="control('show')">打开登录窗口</button>
-          <button class="btn btn-danger" @click="control('logout')">退出 X 登录</button>
+          <button class="btn btn-danger" @click="confirmLogoutClick">{{ confirmLogout ? '再点一次确认退出登录' : '退出 X 登录' }}</button>
         </div>
         <p class="hint" style="margin-top: 14px">
           金羊毛不保存你的 X 密码；登录态只存在本机 <code>chrome-profile/</code> 的专用 Chrome 配置里。
@@ -611,10 +688,10 @@ watch(
   <!-- settings drawer -->
   <template v-if="showSettings">
     <div class="overlay" @click="showSettings = false"></div>
-    <aside class="drawer" aria-label="设置">
+    <aside class="drawer" aria-label="设置" role="dialog" aria-modal="true">
       <div class="drawer-head">
         <h2>设置</h2>
-        <button class="icon-btn" @click="showSettings = false" title="关闭">✕</button>
+        <button class="icon-btn" ref="drawerClose" @click="showSettings = false" title="关闭">✕</button>
       </div>
       <div class="drawer-body">
         <div class="field">
@@ -655,7 +732,7 @@ watch(
         <div class="drawer-actions" style="margin-top: 20px">
           <a class="btn btn-ghost" href="/api/export" target="_blank" rel="noopener">下载 HTML 快照</a>
           <button class="btn btn-ghost" @click="control('export')">导出到 data/export</button>
-          <button class="btn btn-danger" :disabled="shuttingDown" @click="shutdown">退出程序</button>
+          <button class="btn btn-danger" :disabled="shuttingDown" @click="confirmShutdownClick">{{ confirmShutdown ? '再点一次确认退出' : '退出程序' }}</button>
         </div>
       </div>
     </aside>
@@ -664,10 +741,10 @@ watch(
   <!-- logs drawer -->
   <template v-if="showLogs">
     <div class="overlay" @click="showLogs = false"></div>
-    <aside class="drawer" aria-label="日志">
+    <aside class="drawer" aria-label="日志" role="dialog" aria-modal="true">
       <div class="drawer-head">
         <h2>运行日志</h2>
-        <button class="icon-btn" @click="showLogs = false" title="关闭">✕</button>
+        <button class="icon-btn" ref="drawerClose" @click="showLogs = false" title="关闭">✕</button>
       </div>
       <div ref="logBox" class="drawer-body logbox">
         <div v-for="(l, i) in logs" :key="(l.t || '') + '|' + (l.tag || '') + '|' + i" class="logline" :class="l.level">
@@ -683,10 +760,10 @@ watch(
   <!-- archive drawer -->
   <template v-if="showArchive">
     <div class="overlay" @click="showArchive = false"></div>
-    <aside class="drawer" aria-label="已归档">
+    <aside class="drawer" aria-label="已归档" role="dialog" aria-modal="true">
       <div class="drawer-head">
         <h2>已归档 <span class="t">（共 {{ archive.total }} 条）</span></h2>
-        <button class="icon-btn" @click="showArchive = false" title="关闭">✕</button>
+        <button class="icon-btn" ref="drawerClose" @click="showArchive = false" title="关闭">✕</button>
       </div>
       <div class="drawer-body">
         <div v-for="(it, i) in archive.items" :key="it.url + '|' + i" class="arch-item">

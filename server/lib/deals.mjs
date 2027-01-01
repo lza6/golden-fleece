@@ -22,11 +22,10 @@ const TRACKING_PARAMS = [
   /^usercode$/i, /^invite$/i, /^mwbv$/i,
 ];
 
-// One tweet can carry a whole link-dump ("50 free backlinks: 1. ... 50. ...").
-// It becomes at most this many channels; the rest would repeat the same summary
-// dozens of times on the board. A link that resurfaces in another tweet can
-// still become a channel then.
-export const MAX_LINKS_PER_TWEET = 3;
+// One tweet carries one channel card. Extra links of the same tweet are kept
+// as `altLinks` on that card (the store does that); this cap is only the
+// number of cards a single tweet may create.
+export const MAX_LINKS_PER_TWEET = 1;
 
 // Community/announcement hosts — rarely the actual deal site. They are only
 // demoted when a tweet has more links than the cap.
@@ -39,8 +38,8 @@ export function isSecondaryHost(host) {
   return SECONDARY_HOSTS.has(String(host || '').toLowerCase());
 }
 
-// Picks the links of one tweet that become channels: everything when the tweet
-// is small, otherwise the first MAX_LINKS_PER_TWEET non-secondary hosts.
+// Picks the link of one tweet that becomes its channel card: the first
+// non-secondary host (t.me/linktr.ee style aggregators only when nothing else).
 export function pickTweetLinks(links) {
   if (links.length <= MAX_LINKS_PER_TWEET) return links;
   return [...links]
