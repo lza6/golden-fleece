@@ -10,7 +10,7 @@ import { todayStr } from '../server/lib/util.mjs';
 
 function makeEngine(likeOverrides = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gf-engine-'));
-  const cfg = { ...DEFAULT_CONFIG, like: { ...DEFAULT_CONFIG.like, ...likeOverrides } };
+  const cfg = { ...DEFAULT_CONFIG, like: { ...DEFAULT_CONFIG.like, quietHours: [], ...likeOverrides } };
   const store = new Store(dir, cfg, null);
   const engine = new Engine({ store, logger: null, config: cfg, browserManager: null, onChange: null });
   return { dir, cfg, store, engine };
@@ -180,6 +180,22 @@ test('_likeStep: a failed like is retried from the queue tail before being given
   await engine._likeStep(noopPage);
   assert.equal(engine.likeQueue.length, 0, 'third failure gives up');
   assert.equal([...store.channels.values()][0].likeState, 'skipped:failed');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('_likeGate/_likeStep: night quiet hours park the queue without consuming it', async () => {
+  const { dir, engine, store, cfg } = makeEngine({ maxPerDay: 150 });
+  engine.running = true;
+  engine._ingest([tw('13', 'https://quiet.example.com/x')], { op: 'HomeTimeline' });
+  const cand = engine.likeQueue[0];
+  const hr = new Date().getHours();
+  cfg.like.quietHours = [hr, hr + 1];
+  assert.equal(engine._likeGate(cand), 'quiet');
+  await engine._likeStep(null);
+  assert.equal(engine.likeQueue.length, 1, 'quiet hours must not consume the queue');
+  assert.equal([...store.channels.values()][0].likeState, 'pending');
+  cfg.like.quietHours = [hr + 1, hr + 2];
+  assert.equal(engine._likeGate(cand), 'ok');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

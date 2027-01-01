@@ -360,6 +360,12 @@ export class Engine {
     const ch = this.store.channels.get(cand.channelId);
     if (ch && (ch.likeState === 'liked' || ch.sources?.some((s) => s.tweetId === cand.tweetId && s.liked))) return 'already';
     if ((day?.count || 0) >= (like.maxPerDay ?? 150)) return 'daily-cap';
+    // night quiet hours (local): no likes in the window, candidates stay queued
+    const qh = like.quietHours;
+    if (Array.isArray(qh) && qh.length === 2 && qh[0] <= qh[1]) {
+      const hr = new Date().getHours();
+      if (hr >= qh[0] && hr < qh[1]) return 'quiet';
+    }
     if (Date.now() < (this.store.state.nextLikeAt || 0)) return 'wait';
     return 'ok';
   }
@@ -370,8 +376,8 @@ export class Engine {
     while (this.likeQueue.length && this.running) {
       const cand = this.likeQueue[0];
       const gate = this._likeGate(cand);
-      // daily-cap is temporary: keep the candidate queued for tomorrow instead of burning it
-      if (gate === 'wait' || gate === 'daily-cap') return;
+      // temporary gates: keep the candidate queued instead of burning it
+      if (gate === 'wait' || gate === 'daily-cap' || gate === 'quiet') return;
       if (gate !== 'ok') {
         this.likeQueue.shift();
         this.store.setLikeState(cand.channelId, cand.tweetId, `skipped:${gate}`);

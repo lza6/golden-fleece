@@ -14,7 +14,7 @@ const log = (msg) => fs.appendFileSync(logFile, `[${new Date().toISOString()}] l
 
 function alive() {
   return new Promise((resolve) => {
-    const req = http.get({ host: '127.0.0.1', port: PORT, path: '/api/state', timeout: 1500 }, (res) => {
+    const req = http.get({ host: '127.0.0.1', port: PORT, path: '/api/health', timeout: 1500 }, (res) => {
       res.resume();
       resolve(res.statusCode === 200);
     });
@@ -33,12 +33,16 @@ async function main() {
   if (await alive()) { log('server already running, opening dashboard'); openBrowser(); return; }
 
   if (!fs.existsSync(path.join(ROOT, 'node_modules', 'playwright-core'))) {
-    log('dependencies missing, running npm install...');
+    log('dependencies missing, running npm ci...');
     const nodeDir = path.dirname(process.execPath);
     const localNpm = path.join(nodeDir, process.platform === 'win32' ? 'npm.cmd' : 'npm');
     const npm = fs.existsSync(localNpm) ? localNpm : process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const r = spawnSync(npm, ['install', '--omit=dev', '--no-audit', '--no-fund'], { cwd: ROOT, stdio: 'ignore', shell: true, timeout: 600000 });
-    log('npm install exit=' + r.status);
+    let r = spawnSync(npm, ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: ROOT, stdio: 'ignore', shell: true, timeout: 600000 });
+    log('npm ci exit=' + r.status);
+    if (!fs.existsSync(path.join(ROOT, 'node_modules', 'playwright-core'))) {
+      r = spawnSync(npm, ['install', '--omit=dev', '--no-audit', '--no-fund'], { cwd: ROOT, stdio: 'ignore', shell: true, timeout: 600000 });
+      log('npm install exit=' + r.status);
+    }
     if (!fs.existsSync(path.join(ROOT, 'node_modules', 'playwright-core'))) { log('dependency install failed'); return; }
   }
 

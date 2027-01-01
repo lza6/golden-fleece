@@ -117,3 +117,24 @@
 | 判官 round 3（UI/UX） | reviewer(subagent opus/max) | brief → findings → triage → 修复 | green light 或轮次上限 | 🔄 运行中 |
 | Agent 管理 Agent | explorer(subagent) | 外部高价值实践 backlog（≤12 条，带来源/适用性/收益/风险/effort） | 主控评估入 backlog；停止条件=无新增高价值项 | 🔄 运行中 |
 | 计划文档审计（§10） | doc-auditor（主控兼） | 扫描 repo md 5 份 + 本地 md/目录 | 结论：无「改进指南/计划/清单」类待办文档；5 份均为门面/长期台账/规范 → 保留例外；可删清单为空，无需归档目录 | ✅ Done |
+
+## 9. Agent 管理 Agent · 外部实践 backlog 评估（explorer subagent，2027-01-01 晚）
+
+12 条外部建议（每条带来源/适用性/收益/风险/effort）评估结论：
+
+| ID | 建议 | 评估 | 处理 |
+|---|---|---|---|
+| B-01 | 大库写盘节流自适应（>2000 卡 15s） | 高价值低风险（6MB 级整库重写写入放大） | ✅ 本轮实现 |
+| B-02 | `_writeAtomic` fsync + saveConfig 原子写 | 高价值低风险（掉电完整性） | ✅ 本轮实现 |
+| B-12 | 夜间静默点赞 00–07 | 对齐用户原话「也不能一天24小时一直在点赞」 | ✅ 本轮实现（`quietHours:[0,7]`，quiet 不消费队列） |
+| B-07 | `npm ci --omit=dev` 优先、回退 install | 低风险 | ✅ 本轮实现 |
+| B-08 | `GET /api/health` 轻量探活 | 低风险（launch 不再下载 6MB state 探活） | ✅ 本轮实现 |
+| B-09 | 抽屉对话框语义 + 焦点陷阱 + Esc | 中价值 UI | ⏳ 待 round-3 判官关卷（同在审 UI 避免冲突） |
+| B-10 | a11y 静态清尾 + reduced motion | 中价值 UI | ⏳ 同上 |
+| B-11 | `.card` content-visibility auto | 低风险 UI | ⏳ 同上 |
+| B-03 | 点赞遇风控信号长退避（429/验证页检测） | 需页面内容启发式，误报风险中 | ⏳ backlog |
+| B-04 | page crash / browser disconnected 监听 + 页龄回收 | 中价值；看门狗已兜底 3 连败重置 | ⏳ backlog |
+| B-05 | launch.mjs 监督循环（崩溃自动重启） | 架构变化，新增常驻进程 | ⏳ backlog（待议） |
+| B-06 | `.cmd` 启动器（VBScript 弃用预案） | 低风险；Win10 无迫切性 | ⏳ backlog |
+
+停止条件：本轮采纳 5 条（B-01/02/12/07/08）已实施；其余入 backlog（B-09/10/11 判官后评估，B-03/04/05/06 排期），无新增高价值项即停。

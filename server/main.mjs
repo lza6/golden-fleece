@@ -186,6 +186,17 @@ const server = http.createServer(async (req, res) => {
     try { pathname = decodeURIComponent(u.pathname); } catch { return json(res, 400, { error: 'bad path encoding' }); }
 
     if (req.method === 'GET' && pathname === '/api/state') return json(res, 200, snapshot());
+    if (req.method === 'GET' && pathname === '/api/health') {
+      // light liveness probe for the launcher — never serializes the channel store
+      return json(res, 200, {
+        ok: true,
+        pid: process.pid,
+        uptimeSec: Math.round(process.uptime()),
+        rssMB: Math.round(process.memoryUsage().rss / 1048576),
+        engine: { running: engine.running, phase: engine.phase, lastError: engine.lastError || null },
+        browser: browserManager.info,
+      });
+    }
     if (req.method === 'GET' && pathname === '/api/logs') {
       const limit = Math.min(2000, Number(u.searchParams.get('limit')) || 300);
       const lines = [];

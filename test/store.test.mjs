@@ -168,6 +168,18 @@ test('migration: an old tweet that fanned out to 5 cards is trimmed to 3 on load
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('saveSoon: whole-store rewrites throttle harder once the store is large', () => {
+  const dir = tmpDir();
+  const store = new Store(dir, { ...DEFAULT_CONFIG }, null);
+  assert.equal(store._saveDelay(), 2500);
+  const now = new Date().toISOString();
+  for (let i = 0; i < 2001; i++) {
+    store.channels.set(`x${i}`, { id: `x${i}`, host: `h${i}.example.com`, firstSeenAt: now, lastSeenAt: now, sources: [], tags: [], read: false });
+  }
+  assert.equal(store._saveDelay(), 15000);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('like ledger: records once per tweet and enforces daily count', () => {
   const dir = tmpDir();
   const store = new Store(dir, cfg, null);

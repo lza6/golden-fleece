@@ -73,3 +73,9 @@ ts	id	event	commit	hash	note	result
 2027-01-01T10:59:02Z	like-gate-preconditions	mutate	1401804	c948b9d0d458f61f	killed 4, survived 26, invalid 0. 30 planted of 785 possible, seed 1. Report in verify/mutation/like-gate-preconditions.txt	killed 4 of 30
 2027-01-01T10:59:35Z	store-contract	mutate	1401804	9943bdee4acc55da	killed 6, survived 24, invalid 0. 30 planted of 393 possible, seed 1. Report in verify/mutation/store-contract.txt	killed 6 of 30
 2027-01-01T11:00:10Z	dedupe-invariants	mutate	1401804	3e89e91366dd43fa	killed 7, survived 23, invalid 0. 30 planted of 157 possible, seed 1. Report in verify/mutation/dedupe-invariants.txt	killed 7 of 30
+2027-01-01T12:01:29Z	dedupe-invariants	run	1947070	3e89e91366dd43fa	exit 0, 3.9 s	holds
+2027-01-01T12:01:33Z	store-contract	run	1947070	aeccc9318f3179c6	exit 0, 4.2 s	holds
+2027-01-01T12:01:37Z	like-gate-preconditions	run	1947070	7b046d6cef12984c	exit 0, 4.1 s	holds
+2027-01-01T12:01:41Z	parser-extraction	run	1947070	8428912e237ae290	exit 0, 4.5 s	holds
+2027-01-01T12:01:46Z	store-contract	sync	1947070	aeccc9318f3179c6	读 store.mjs 改动：_saveDelay() 大库(>2000)写盘节流 2500→15000ms；_writeAtomic 加 {flush:true} fsync。新测 saveDelay 边界 2 项断言；verify run 18/18 通过	holds
+2027-01-01T12:01:47Z	like-gate-preconditions	sync	1947070	7b046d6cef12984c	读 loop.mjs 改动：_likeGate 新增 quietHours 夜间静默(默认 [0,7]) 返回 'quiet'；_likeStep 对 quiet 与 wait/daily-cap 同等待遇不消费队列。新测 quiet 不清队列 + engineWith 测试助手 quietHours:[] 保持确定性；verify run 18/18 通过	holds

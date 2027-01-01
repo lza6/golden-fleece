@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.3 — 2027-01-01（外部实践 backlog 首批，未发布）
+
+- **B-01** 大库写盘节流自适应：渠道 >2000 时 `saveSoon` 去抖 2.5s→15s（`_saveDelay()`），压缩 6MB 级整库重写的写入放大；崩溃最多丢最近 15s 新卡（下一轮重扫）。
+- **B-02** `_writeAtomic` 加 fsync（`writeFileSync(tmp, data, { flush: true })`）；`saveConfig` 改 tmp+rename 原子写。
+- **B-12** 夜间静默点赞：`like.quietHours`（默认 [0,7]）内 `_likeGate` 返回 `quiet`，候选保持 pending 留到早上——对齐「不一天 24 小时一直点赞」。
+- **B-07** 启动器依赖安装优先 `npm ci --omit=dev`（按 lock 严格复现），失败回退 `npm install`。
+- **B-08** 新增 `GET /api/health` 轻量探活（pid/uptime/rss/engine/browser）；`launch.mjs alive()` 改打它，不再为探活下载 6MB `/api/state`。
+- 测试 62 → 64（46 单测 + 18 性质台账）；realcalls 矩阵 20 → 22（+archive +health，待复跑）。
+
 ## v0.1.2 — 2027-01-01（round-1 判官 findings + 处刑审查 P1 修复）
 
 - **F1 [blocker]** 页面被关/崩后重建时，capture 监听随每轮 `_round()` 重挂（WeakSet 按 page 去重），不再出现「状态显示刷推荐流但不再入库」。

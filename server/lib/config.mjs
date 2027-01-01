@@ -22,7 +22,7 @@ export const DEFAULT_CONFIG = {
     'free', 'giveaway', 'free tier', 'credits', 'coupon', 'voucher', 'trial', 'promo',
   ],
   dealThreshold: 3,
-  like: { enabled: true, minIntervalSec: 60, maxIntervalSec: 150, maxPerDay: 150 },
+  like: { enabled: true, minIntervalSec: 60, maxIntervalSec: 150, maxPerDay: 150, quietHours: [0, 7] },
   maxChannels: 20000,
   retentionDays: 2,
   logKeepDays: 7,
@@ -47,5 +47,7 @@ export function loadConfig(dataDir = DATA_DIR) {
 export function saveConfig(cfg, dataDir = DATA_DIR) {
   fs.mkdirSync(dataDir, { recursive: true });
   const editable = { keywords: cfg.keywords, interests: cfg.interests, like: cfg.like };
-  fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify(editable, null, 2));
+  const file = path.join(dataDir, 'config.json');
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(editable, null, 2), { flush: true });
+  fs.renameSync(`${file}.tmp`, file);
 }

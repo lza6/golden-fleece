@@ -175,7 +175,7 @@ test('invariant: referral params never split a channel; aggregator links rank la
 
 function engineWith(likeOverrides = {}) {
   const dir = tmpDir();
-  const c = { ...DEFAULT_CONFIG, like: { ...DEFAULT_CONFIG.like, ...likeOverrides } };
+  const c = { ...DEFAULT_CONFIG, like: { ...DEFAULT_CONFIG.like, quietHours: [], ...likeOverrides } };
   const store = new Store(dir, c, null);
   const engine = new Engine({ store, logger: null, config: c, browserManager: null, onChange: null });
   engine.running = true;

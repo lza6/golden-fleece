@@ -139,17 +139,23 @@ export class Store {
     }
   }
 
+  // a large store is rewritten less often: 6MB+ per write every few seconds adds
+  // up; a crash only loses the newest cards, which the next round re-crawls
+  _saveDelay() {
+    return this.channels.size > 2000 ? 15000 : 2500;
+  }
+
   saveSoon() {
     if (this._saveTimer) return;
     this._saveTimer = setTimeout(() => {
       this._saveTimer = null;
       this.flush();
-    }, 2500);
+    }, this._saveDelay());
   }
 
   _writeAtomic(file, data) {
     const tmp = `${file}.tmp`;
-    fs.writeFileSync(tmp, data);
+    fs.writeFileSync(tmp, data, { flush: true }); // fsync before rename: survives power loss
     fs.renameSync(tmp, file); // same-volume rename = all-or-nothing
   }
 
