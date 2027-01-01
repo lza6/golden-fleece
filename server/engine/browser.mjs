@@ -35,6 +35,7 @@ export function probeCdpPort(port, timeoutMs = 800) {
     const req = http.get({ host: '127.0.0.1', port, path: '/json/version', timeout: timeoutMs }, (res) => {
       let b = '';
       res.on('data', (d) => (b += d));
+      res.on('error', () => resolve(null));
       res.on('end', () => {
         try {
           const j = JSON.parse(b);
@@ -74,8 +75,24 @@ export class BrowserManager {
   }
 
   async ensure() {
-    if (this.context && this.page && !this.page.isClosed()) {
-      return { context: this.context, page: this.page, mode: this.mode };
+    if (this._ensuring) return this._ensuring;
+    this._ensuring = this._ensure().finally(() => { this._ensuring = null; });
+    return this._ensuring;
+  }
+
+  async _ensure() {
+    // reuse a live context (managed or attached) even if its page was closed
+    if (this.context) {
+      if (!this.page || this.page.isClosed()) {
+        try {
+          this.page = this.context.pages()[0] || (await this.context.newPage());
+        } catch {
+          this.context = null;
+          this.page = null;
+          this.mode = null;
+        }
+      }
+      if (this.context && this.page) return { context: this.context, page: this.page, mode: this.mode };
     }
     // 1) try to attach to an existing debuggable Chrome
     for (const port of this.cdpPorts) {
@@ -101,7 +118,6 @@ export class BrowserManager {
     const chromePath = findChromePath();
     if (!chromePath) throw new Error('未找到 Chrome / Edge，请先安装 Google Chrome');
     fs.mkdirSync(this.profileDir, { recursive: true });
-    this.info.chromePath = chromePath;
     this.context = await chromium.launchPersistentContext(this.profileDir, {
       executablePath: chromePath,
       headless: false,
@@ -111,7 +127,7 @@ export class BrowserManager {
     });
     this.page = this.context.pages()[0] || (await this.context.newPage());
     this.mode = 'managed';
-    this.info = { ...this.info, mode: 'managed', chromePath };
+    this.info = { mode: 'managed', chromePath, chromeProcesses: this.info.chromeProcesses, attachedPort: null };
     this.log?.info('browser', 'launched managed chrome profile', { chrome: chromePath });
     return { context: this.context, page: this.page, mode: this.mode };
   }
@@ -121,10 +137,9 @@ export class BrowserManager {
     try {
       const cdp = await context.newCDPSession(page);
       const { windowId } = await cdp.send('Browser.getWindowForTarget');
-      await cdp.send('Browser.setWindowBounds', {
-        windowId,
-        bounds: { left: 140, top: 90, width: 1260, height: 950, windowState: 'normal' },
-      });
+      // a minimized window rejects geometry bounds — restore first, then move
+      await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
+      await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 140, top: 90, width: 1260, height: 950 } });
       await page.bringToFront().catch(() => {});
       await cdp.detach().catch(() => {});
       this.log?.info('browser', 'window shown on screen');

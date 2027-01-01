@@ -54,3 +54,51 @@ test('normalizeTweetResult rejects tombstones and garbage', () => {
   assert.equal(normalizeTweetResult({}), null);
   assert.equal(normalizeTweetResult(null), null);
 });
+
+test('quoted / retweeted nested tweets are not extracted as separate tweets', () => {
+  const nested = {
+    data: {
+      x: {
+        instructions: [
+          {
+            entries: [
+              {
+                itemContent: {
+                  tweet_results: {
+                    result: {
+                      __typename: 'Tweet',
+                      rest_id: '3001',
+                      core: { user_results: { result: { legacy: { screen_name: 'quoter', name: 'Q' } } } },
+                      legacy: {
+                        full_text: '外推报价 https://t.co/q1',
+                        entities: { urls: [{ url: 'https://t.co/q1', expanded_url: 'https://promo.example.com/q', display_url: 'promo.example.com/q' }] },
+                        quoted_status_result: {
+                          result: {
+                            __typename: 'Tweet',
+                            rest_id: '2000',
+                            core: { user_results: { result: { legacy: { screen_name: 'original', name: 'O' } } } },
+                            legacy: { full_text: '被引用的旧推', entities: { urls: [] } },
+                          },
+                        },
+                        retweeted_status_result: {
+                          result: {
+                            __typename: 'Tweet',
+                            rest_id: '2001',
+                            core: { user_results: { result: { legacy: { screen_name: 'orig2', name: 'O2' } } } },
+                            legacy: { full_text: '被转推的旧推', entities: { urls: [] } },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+  const tweets = extractTweets(nested);
+  assert.deepEqual(tweets.map((t) => t.id), ['3001']);
+});

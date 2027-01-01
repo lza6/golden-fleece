@@ -5,6 +5,14 @@ try {
 Start-Sleep -Seconds 3
 $pidFile = Join-Path $root 'data\server.pid'
 if (Test-Path $pidFile) {
-    try { Stop-Process -Id ([int](Get-Content $pidFile)) -Force -ErrorAction SilentlyContinue } catch { }
+    $targetPid = 0
+    try { $targetPid = [int](Get-Content $pidFile) } catch { }
+    if ($targetPid -gt 0) {
+        # only kill the PID when it is still our server process (guards against PID reuse)
+        $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$targetPid" -ErrorAction SilentlyContinue
+        if ($proc -and $proc.CommandLine -match 'server[\\/]main\.mjs') {
+            try { Stop-Process -Id $targetPid -Force -ErrorAction SilentlyContinue } catch { }
+        }
+    }
     Remove-Item $pidFile -ErrorAction SilentlyContinue
 }

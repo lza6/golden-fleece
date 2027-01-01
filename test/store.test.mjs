@@ -19,7 +19,7 @@ function dealTweet(id, url, extra = {}) {
     handle: 'hunter',
     name: '猎手',
     text: `免费 API 额度领取 ${url}`,
-    createdAt: 'Wed Dec 31 12:00:00 +0000 2026',
+    createdAt: 'Thu Dec 31 12:00:00 +0000 2026',
     tweetUrl: `https://x.com/hunter/status/${id}`,
     urls: [{ url: 'https://t.co/x', expandedUrl: url, displayUrl: '' }],
     favorited: false,

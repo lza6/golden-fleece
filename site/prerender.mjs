@@ -17,9 +17,10 @@ const template = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
 if (!template.includes('<!--app-html-->') && !template.includes('<div id="app"></div>')) {
   throw new Error('index.html template placeholder missing');
 }
-let html = template.replace('<!--app-html-->', appHtml).replace('<div id="app"></div>', `<div id="app">${appHtml}</div>`);
-// SSR resolves BASE_URL to "/", but docs/ is served under /golden-fleece/ — force relative.
-html = html.replaceAll('src="/screenshot.png"', 'src="./screenshot.png"');
+// function replacements: the app HTML may legitimately contain `$&`-style sequences
+let html = template.includes('<!--app-html-->')
+  ? template.replace('<!--app-html-->', () => appHtml)
+  : template.replace('<div id="app"></div>', () => `<div id="app">${appHtml}</div>`);
 
 fs.rmSync(docsDir, { recursive: true, force: true });
 fs.mkdirSync(docsDir, { recursive: true });

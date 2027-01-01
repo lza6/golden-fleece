@@ -50,7 +50,7 @@ async function main() {
     if (await alive()) { up = true; break; }
   }
   log(up ? 'server is up' : 'server did not answer within 20s (see logs/app-*.log)');
-  openBrowser();
+  if (up) openBrowser();
 }
 
 main().catch((e) => log('ERR ' + (e?.stack || e)));

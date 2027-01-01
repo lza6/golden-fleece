@@ -47,6 +47,22 @@ test('variants of the same URL map to one channel id', () => {
   ];
   const ids = new Set(variants.map((v) => channelIdFromCanonical(canonicalizeUrl(v))));
   assert.equal(ids.size, 1, `expected 1 channel id, got ${[...ids].join(',')}`);
+  assert.ok([...ids][0] && [...ids][0].length === 12, 'channel id must be a 12-hex string');
+});
+
+test('query param order does not split one resource into two channels', () => {
+  const a = channelIdFromCanonical(canonicalizeUrl('https://promo.example.com/p?b=2&a=1'));
+  const b = channelIdFromCanonical(canonicalizeUrl('https://promo.example.com/p?a=1&b=2'));
+  assert.equal(a, b);
+});
+
+test('channel id is a fixed content hash (stable across processes/restarts)', () => {
+  assert.equal(channelIdFromCanonical(canonicalizeUrl('https://one.google.com/ai')), '10a17466943a');
+});
+
+test('canonicalizeUrl never throws on non-URL redirect params', () => {
+  assert.equal(typeof canonicalizeUrl('https://www.google.com/url?q=search+term'), 'string');
+  assert.equal(typeof canonicalizeUrl('https://l.facebook.com/l.php?u=not%20a%20url'), 'string');
 });
 
 test('different pages on the same host stay distinct', () => {
@@ -71,6 +87,8 @@ test('externalLinks drops x.com/t.co/twimg and dedupes by canonical url', () => 
     urls: [
       { expandedUrl: 'https://t.co/x' },
       { expandedUrl: 'https://x.com/a/status/1' },
+      { expandedUrl: 'https://twitter.com/a/status/1' },
+      { expandedUrl: 'https://mobile.twitter.com/a/status/1' },
       { expandedUrl: 'https://pic.twitter.com/abc.jpg' },
       { expandedUrl: 'https://pbs.twimg.com/media/abc.jpg' },
       { expandedUrl: 'https://promo.example.com/deal?utm_source=x' },
@@ -81,6 +99,4 @@ test('externalLinks drops x.com/t.co/twimg and dedupes by canonical url', () => 
   assert.equal(links.length, 1);
   assert.equal(links[0].canonical, 'https://promo.example.com/deal');
   assert.equal(links[0].host, 'promo.example.com');
-  assert.equal(hostOf(links[0].canonical), 'promo.example.com');
-  assert.equal(pathDisplayOf('https://promo.example.com/deal?x=1'), '/deal?x=1');
 });

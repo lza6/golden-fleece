@@ -15,26 +15,52 @@ export class Store {
     this.seenSet = new Set();
     this.state = { likes: {}, lastLikeAt: 0, nextLikeAt: 0, keywordIdx: 0, rounds: 0, stats: { tweetsScanned: 0, dealsFound: 0, rejected: 0 } };
     this._saveTimer = null;
+    this.onChange = null; // (channelIds: string[]) => void — lets the server push deltas
     fs.mkdirSync(dataDir, { recursive: true });
     this._load();
   }
 
+  _emit(ids) {
+    if (!ids || !ids.length || !this.onChange) return;
+    try { this.onChange(ids); } catch { /* listener error */ }
+  }
+
+  // Reads a JSON file; missing file = first run (null), unparseable file is
+  // preserved aside so a corrupt state can never be silently overwritten.
+  _readJsonFile(name) {
+    const file = path.join(this.dir, name);
+    let raw;
+    try { raw = fs.readFileSync(file, 'utf8'); } catch { return null; }
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      try { fs.renameSync(file, `${file}.corrupt-${Date.now()}`); } catch { /* keep going */ }
+      this.log?.error('store', '数据文件损坏，已改名保留', { file: name, err: String(e?.message || e).slice(0, 80) });
+      return null;
+    }
+  }
+
   _load() {
-    try {
-      const cl = JSON.parse(fs.readFileSync(path.join(this.dir, 'channels.json'), 'utf8'));
-      for (const ch of cl.channels || []) this.channels.set(ch.id, ch);
-    } catch { /* first run */ }
-    try {
-      const st = JSON.parse(fs.readFileSync(path.join(this.dir, 'state.json'), 'utf8'));
+    const cl = this._readJsonFile('channels.json');
+    if (cl) {
+      for (const ch of cl.channels || []) {
+        if (!ch || !ch.id) continue;
+        if (!Array.isArray(ch.sources)) ch.sources = [];
+        if (!Array.isArray(ch.tags)) ch.tags = [];
+        this.channels.set(ch.id, ch);
+      }
+    }
+    const st = this._readJsonFile('state.json');
+    if (st) {
       this.state = { ...this.state, ...st };
-      this.state.stats = { ...{ tweetsScanned: 0, dealsFound: 0, rejected: 0 }, ...(st.stats || {}) };
+      this.state.stats = { tweetsScanned: 0, dealsFound: 0, rejected: 0, ...(st.stats || {}) };
       this.state.likes = st.likes || {};
-    } catch { /* first run */ }
-    try {
-      const sn = JSON.parse(fs.readFileSync(path.join(this.dir, 'seen.json'), 'utf8'));
+    }
+    const sn = this._readJsonFile('seen.json');
+    if (sn) {
       this.seen = Array.isArray(sn.ids) ? sn.ids : [];
       this.seenSet = new Set(this.seen);
-    } catch { /* first run */ }
+    }
   }
 
   saveSoon() {
@@ -42,17 +68,28 @@ export class Store {
     this._saveTimer = setTimeout(() => {
       this._saveTimer = null;
       this.flush();
-    }, 400);
+    }, 2500);
+  }
+
+  _writeAtomic(file, data) {
+    const tmp = `${file}.tmp`;
+    fs.writeFileSync(tmp, data);
+    fs.renameSync(tmp, file); // same-volume rename = all-or-nothing
   }
 
   flush() {
     if (this._saveTimer) { clearTimeout(this._saveTimer); this._saveTimer = null; }
     try {
-      fs.writeFileSync(path.join(this.dir, 'channels.json'), JSON.stringify({ version: 1, updatedAt: nowIso(), channels: [...this.channels.values()] }));
-      fs.writeFileSync(path.join(this.dir, 'state.json'), JSON.stringify(this.state, null, 1));
-      fs.writeFileSync(path.join(this.dir, 'seen.json'), JSON.stringify({ ids: this.seen }));
+      this._writeAtomic(path.join(this.dir, 'channels.json'), JSON.stringify({ version: 1, updatedAt: nowIso(), channels: [...this.channels.values()] }));
+      this._writeAtomic(path.join(this.dir, 'state.json'), JSON.stringify(this.state, null, 1));
+      this._writeAtomic(path.join(this.dir, 'seen.json'), JSON.stringify({ ids: this.seen }));
+      this._saveRetries = 0;
     } catch (e) {
       this.log?.error('store', 'save failed', { err: String(e?.message || e) });
+      // retry a couple of times for transient locks/disk-full, but stop when the
+      // data dir itself is gone (e.g. tests / uninstalled folder)
+      this._saveRetries = (this._saveRetries || 0) + 1;
+      if (this._saveRetries <= 3 && fs.existsSync(this.dir)) this.saveSoon();
     }
   }
 
@@ -129,6 +166,7 @@ export class Store {
     }
     this.evictIfNeeded();
     this.saveSoon();
+    this._emit(channels.map((c) => c.id));
     return { status: createdIds.length ? 'new' : 'merged', channels, createdIds, score, hits };
   }
 
@@ -139,12 +177,16 @@ export class Store {
       .filter((c) => c.read)
       .sort((a, b) => new Date(a.lastSeenAt) - new Date(b.lastSeenAt) || new Date(a.firstSeenAt) - new Date(b.firstSeenAt));
     const all = [...this.channels.values()].sort((a, b) => new Date(a.lastSeenAt) - new Date(b.lastSeenAt));
+    let archived = 0;
     for (const ch of [...removable, ...all]) {
       if (this.channels.size <= max) break;
+      if (!this.channels.has(ch.id)) continue; // already evicted via the first list
       this.channels.delete(ch.id);
       this._archive(ch);
+      archived++;
       this.log?.info('store', 'evicted channel', { id: ch.id, host: ch.host });
     }
+    if (archived) this._rotateArchive();
   }
 
   _archive(ch) {
@@ -152,10 +194,16 @@ export class Store {
       const dir = path.join(this.dir, 'archive');
       fs.mkdirSync(dir, { recursive: true });
       fs.appendFileSync(path.join(dir, `${todayStr()}.jsonl`), JSON.stringify(ch) + '\n');
+    } catch { /* archive is best effort */ }
+  }
+
+  _rotateArchive() {
+    try {
+      const dir = path.join(this.dir, 'archive');
       // keep archive bounded: only the 14 most recent day files
       const files = fs.readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f)).sort();
       while (files.length > 14) fs.unlinkSync(path.join(dir, files.shift()));
-    } catch { /* archive is best effort */ }
+    } catch { /* best effort */ }
   }
 
   markRead(id, read = true) {
@@ -164,6 +212,7 @@ export class Store {
     ch.read = !!read;
     ch.readAt = read ? nowIso() : null;
     this.saveSoon();
+    this._emit([id]);
     return true;
   }
 
@@ -174,11 +223,11 @@ export class Store {
     const src = ch.sources.find((s) => s.tweetId === tweetId);
     if (src) src.liked = likeState === 'liked';
     this.saveSoon();
+    this._emit([channelId]);
   }
 
   recordLike({ tweetId, ok, channelId }) {
     const today = todayStr();
-    const day = (this.state.likes[today] ||= { count: 0, ids: [] });
     const now = Date.now();
     this.state.lastLikeAt = now;
     const like = this.cfg.like || {};
@@ -186,6 +235,7 @@ export class Store {
     const max = (like.maxIntervalSec ?? 150) * 1000;
     this.state.nextLikeAt = now + min + Math.random() * Math.max(0, max - min);
     if (ok === true || ok === 'already') {
+      const day = (this.state.likes[today] ||= { count: 0, ids: [] });
       if (!day.ids.includes(tweetId)) {
         day.ids.push(tweetId);
         day.count++;

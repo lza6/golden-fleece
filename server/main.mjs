@@ -20,7 +20,7 @@ const engine = new Engine({ store, logger, config: cfg, browserManager, onChange
 
 // ---- snapshot & push ------------------------------------------------------------
 
-function snapshot() {
+function metaSnapshot() {
   const s = store.stats();
   return {
     now: new Date().toISOString(),
@@ -44,27 +44,52 @@ function snapshot() {
       like: cfg.like,
       dealThreshold: cfg.dealThreshold,
     },
-    channels: store.list(),
   };
+}
+
+function snapshot() {
+  return { ...metaSnapshot(), channels: store.list() };
 }
 
 const sseClients = new Set();
 let pushTimer = null;
+const dirtyChannelIds = new Set();
+
+store.onChange = (ids) => {
+  for (const id of ids) dirtyChannelIds.add(id);
+  schedulePush();
+};
 
 function schedulePush() {
   if (pushTimer) return;
   pushTimer = setTimeout(() => {
     pushTimer = null;
-    pushState();
+    pushDeltas();
   }, 350);
 }
 
-function pushState() {
+function broadcast(event, data) {
   if (!sseClients.size) return;
-  const payload = `event: state\ndata: ${JSON.stringify(snapshot())}\n\n`;
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of sseClients) {
     try { res.write(payload); } catch { sseClients.delete(res); }
   }
+}
+
+// Steady-state pushes are delta-based: a small meta frame plus only the
+// channels that changed. A full frame is sent only when too many changed.
+function pushDeltas() {
+  if (!sseClients.size) { dirtyChannelIds.clear(); return; }
+  broadcast('meta', metaSnapshot());
+  if (!dirtyChannelIds.size) return;
+  const changed = [];
+  for (const id of dirtyChannelIds) {
+    const ch = store.channels.get(id);
+    if (ch) changed.push(ch);
+  }
+  dirtyChannelIds.clear();
+  if (changed.length > 400) broadcast('state', snapshot());
+  else broadcast('channels', changed);
 }
 
 logger.subscribe((line) => {
@@ -121,7 +146,7 @@ function originOk(req) {
 function serveStatic(req, res, pathname) {
   let rel = pathname === '/' ? '/index.html' : pathname;
   const file = path.normalize(path.join(WEB_DIST, rel));
-  if (!file.startsWith(WEB_DIST)) { res.writeHead(403); res.end(); return; }
+  if (file !== WEB_DIST && !file.startsWith(WEB_DIST + path.sep)) { res.writeHead(403); res.end(); return; }
   fs.readFile(file, (err, buf) => {
     if (err) {
       if (!path.extname(rel)) {
@@ -147,12 +172,17 @@ function serveStatic(req, res, pathname) {
 const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://127.0.0.1');
-    const pathname = decodeURIComponent(u.pathname);
+    let pathname;
+    try { pathname = decodeURIComponent(u.pathname); } catch { return json(res, 400, { error: 'bad path encoding' }); }
 
     if (req.method === 'GET' && pathname === '/api/state') return json(res, 200, snapshot());
     if (req.method === 'GET' && pathname === '/api/logs') {
       const limit = Math.min(2000, Number(u.searchParams.get('limit')) || 300);
-      return json(res, 200, { lines: logger.tail(limit).map((l) => JSON.parse(l)) });
+      const lines = [];
+      for (const l of logger.tail(limit)) {
+        try { lines.push(JSON.parse(l)); } catch { /* skip truncated line */ }
+      }
+      return json(res, 200, { lines });
     }
     if (req.method === 'GET' && pathname === '/api/export') {
       const html = renderSnapshot(store.list());
@@ -171,6 +201,7 @@ const server = http.createServer(async (req, res) => {
       res.write('retry: 2000\n\n');
       res.write(`event: state\ndata: ${JSON.stringify(snapshot())}\n\n`);
       sseClients.add(res);
+      res.on('error', () => sseClients.delete(res));
       const ka = setInterval(() => { try { res.write(': ka\n\n'); } catch { /* closed */ } }, 20000);
       req.on('close', () => { clearInterval(ka); sseClients.delete(res); });
       return;
@@ -227,11 +258,23 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'unknown api' });
     }
 
+    if (pathname.startsWith('/api/')) {
+      const postOnly = new Set(['/api/control', '/api/read', '/api/config']);
+      if ((req.method === 'GET' || req.method === 'HEAD') && postOnly.has(pathname)) {
+        res.writeHead(405, { Allow: 'POST', 'Content-Type': 'application/json; charset=utf-8' });
+        return res.end(JSON.stringify({ error: 'method not allowed: use POST' }));
+      }
+      return json(res, 404, { error: 'unknown api' });
+    }
+
     if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res, pathname);
     res.writeHead(405);
     res.end();
   } catch (e) {
-    logger.error('server', 'request failed', { url: req.url, err: String(e?.message || e).slice(0, 200) });
+    const msg = String(e?.message || e);
+    if (msg === 'invalid json') return json(res, 400, { error: 'invalid json' });
+    if (msg === 'body too large') return json(res, 413, { error: 'body too large' });
+    logger.error('server', 'request failed', { url: req.url, err: msg.slice(0, 200) });
     try { json(res, 500, { error: 'internal error' }); } catch { /* already sent */ }
   }
 });

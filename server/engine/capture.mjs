@@ -23,7 +23,7 @@ export function attachCapture(page, onBatch, logger) {
     } catch (e) {
       // body can vanish mid-flight (navigation) — not an incident
       const msg = String(e?.message || e);
-      if (!/Target closed|No resource with given identifier/i.test(msg)) {
+      if (!/target .*closed|no resource with given identifier/i.test(msg)) {
         logger?.warn('capture', 'response parse failed', { err: msg.slice(0, 140) });
       }
     }

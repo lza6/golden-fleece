@@ -2,7 +2,6 @@
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 
 const canvasRef = ref(null);
-const shotSrc = `${import.meta.env?.BASE_URL || './'}screenshot.png`;
 let cleanup = null;
 
 onMounted(async () => {
@@ -123,7 +122,7 @@ function scrollTo(id) {
     <section class="section shot-section">
       <h2 class="section-title">看板实拍</h2>
       <p class="section-sub">深色金色主题、实时刷新：渠道卡、羊毛摘要（关键词高亮）、来源原帖、热度分、一键复制、已读变色、账号管理。</p>
-      <img class="shot" :src="shotSrc" alt="金羊毛看板截图：渠道卡片、羊毛摘要与一键复制按钮" loading="lazy" />
+      <img class="shot" :src="'./screenshot.png'" alt="金羊毛看板截图：渠道卡片、羊毛摘要与一键复制按钮" loading="lazy" />
     </section>
 
     <section id="quickstart" class="section">

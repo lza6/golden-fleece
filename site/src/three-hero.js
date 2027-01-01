@@ -88,42 +88,68 @@ export function start(canvas) {
   };
   window.addEventListener("pointermove", onPointer, { passive: true });
 
-  const resize = () => {
-    const host = canvas.parentElement || canvas;
-    const w = host.clientWidth || 1;
-    const h = host.clientHeight || 1;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-  };
-  resize();
-  window.addEventListener("resize", resize);
-
   const reduceMotion =
     window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let raf = 0;
   let running = true;
+  let visible = true;
+
+  const resize = () => {
+    const host = canvas.parentElement || canvas;
+    const w = host.clientWidth || 1;
+    const h = host.clientHeight || 1;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    if (reduceMotion || !visible) renderer.render(scene, camera); // static frame stays correct
+  };
+  resize();
+  window.addEventListener("resize", resize);
+
   const clock = new THREE.Clock();
   const tick = () => {
-    if (!running) return;
+    if (!running || !visible) return;
     const dt = Math.min(clock.getDelta(), 0.05);
-    if (!reduceMotion) {
-      points.rotation.y += dt * 0.11;
-      points.rotation.x +=
-        (targetX * 0.4 - points.rotation.x + 0.12) * 0.02 * 60 * dt;
-      points.rotation.y += targetY * 0.25 * 0.01;
-      glow.rotation.y -= dt * 0.03;
-      glow.rotation.x = points.rotation.x * 0.5;
-    }
+    points.rotation.y += dt * 0.11;
+    points.rotation.x +=
+      (targetX * 0.4 - points.rotation.x + 0.12) * 0.02 * 60 * dt;
+    points.rotation.y += targetY * 0.15 * dt;
+    glow.rotation.y -= dt * 0.03;
+    glow.rotation.x = points.rotation.x * 0.5;
     renderer.render(scene, camera);
     raf = requestAnimationFrame(tick);
   };
-  tick();
+  const kick = () => {
+    if (!running || !visible || reduceMotion) return;
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(tick);
+  };
+
+  if (reduceMotion) {
+    renderer.render(scene, camera); // one static frame, no loop
+  } else {
+    kick();
+  }
+
+  // pause the loop while the hero is scrolled out of view
+  let io = null;
+  if ("IntersectionObserver" in window) {
+    io = new IntersectionObserver(
+      (entries) => {
+        visible = !!(entries[0] && entries[0].isIntersecting);
+        if (visible) kick();
+      },
+      { threshold: 0.02 },
+    );
+    io.observe(canvas);
+  }
 
   return () => {
     running = false;
     cancelAnimationFrame(raf);
+    io?.disconnect();
     window.removeEventListener("pointermove", onPointer);
     window.removeEventListener("resize", resize);
     geometry.dispose();

@@ -20,7 +20,8 @@ try {
     $candidates += (Join-Path $root 'runtime\node\node.exe')
     foreach ($c in $candidates) {
         if ($c -and (Test-Path $c)) {
-            $ver = (& $c --version) 2>$null
+            $ver = $null
+            try { $ver = (& $c --version) 2>$null } catch { $ver = $null }
             if ($ver -match '^v(\d+)' -and [int]$Matches[1] -ge 20) { $node = $c; break }
         }
     }
@@ -40,7 +41,7 @@ try {
             } catch { }
         }
         if (-not $sums) { throw 'cannot fetch Node release manifest (network)' }
-        $line = ($sums -split "`n" | Where-Object { $_ -match 'win-x64\.zip$' } | Select-Object -First 1)
+        $line = ($sums -split "\r?\n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match 'win-x64\.zip$' } | Select-Object -First 1)
         if (-not $line) { throw 'no win-x64.zip in manifest' }
         $expected = ($line -split '\s+')[0].Trim().ToLower()
         $file = ($line -split '\s+')[-1].Trim()

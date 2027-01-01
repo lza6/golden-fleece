@@ -95,6 +95,10 @@ export function extractTweets(json) {
     }
   };
 
+  // Nested retweets / quoted tweets carry a full tweet object under these keys;
+  // walking into them would ingest the *original* tweet as if it were new.
+  const SKIP_KEYS = new Set(['tweet_results', 'retweeted_status_result', 'quoted_status_result']);
+
   const visit = (o) => {
     if (!o || typeof o !== 'object') return;
     if (Array.isArray(o)) {
@@ -109,7 +113,7 @@ export function extractTweets(json) {
       take(o);
     }
     for (const [k, v] of Object.entries(o)) {
-      if (k === 'tweet_results') continue;
+      if (SKIP_KEYS.has(k)) continue;
       if (v && typeof v === 'object') visit(v);
     }
   };

@@ -132,6 +132,7 @@ main { max-width: 940px; margin: 0 auto; padding: 18px 16px 120px; }
   background: var(--panel); border: 1px solid var(--border);
   border-radius: 10px; padding: 7px 12px;
 }
+.searchbox:focus-within { border-color: var(--gold); }
 .searchbox svg { width: 15px; height: 15px; color: var(--faint); flex: none; }
 .searchbox input { flex: 1; border: none; outline: none; background: transparent; color: var(--text); font-size: 13.5px; }
 .searchbox input::placeholder { color: var(--faint); }
@@ -190,6 +191,7 @@ main { max-width: 940px; margin: 0 auto; padding: 18px 16px 120px; }
   font-variant-numeric: tabular-nums;
 }
 .like-badge { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(226, 102, 95, 0.4); color: #f39b96; background: rgba(226, 102, 95, 0.1); }
+.pending-badge { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(242, 182, 45, 0.3); color: var(--gold-strong); background: var(--gold-soft); }
 .read-badge { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(110, 168, 255, 0.35); color: var(--blue); background: rgba(110, 168, 255, 0.08); display: inline-flex; align-items: center; gap: 3px; }
 .read-badge svg { width: 11px; height: 11px; }
 
@@ -215,6 +217,7 @@ main { max-width: 940px; margin: 0 auto; padding: 18px 16px 120px; }
 
 .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .act {
+  white-space: nowrap;
   display: inline-flex; align-items: center; gap: 5px;
   font-size: 12.5px; padding: 5px 11px; border-radius: 8px;
   border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
@@ -336,7 +339,7 @@ main { max-width: 940px; margin: 0 auto; padding: 18px 16px 120px; }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.18s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
-.card-list-move { transition: transform 0.25s; }
+.load-more { text-align: center; padding: 4px 0 24px; }
 
 @media (max-width: 640px) {
   .topbar-inner { flex-wrap: wrap; gap: 8px; }
@@ -344,6 +347,6 @@ main { max-width: 940px; margin: 0 auto; padding: 18px 16px 120px; }
   .statsbar { gap: 6px; }
   .stat-chip { padding: 5px 9px; font-size: 11.5px; }
   .summary { font-size: 13.5px; }
-  .actions { width: 100%; }
-  .act { flex: 1; justify-content: center; }
+  .actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .act { justify-content: center; padding: 8px 10px; }
 }

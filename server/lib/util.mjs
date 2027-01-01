@@ -17,7 +17,10 @@ export function nowIso() {
 
 export function clampStr(s, max) {
   s = String(s ?? '');
-  return s.length > max ? s.slice(0, max - 1) + '…' : s;
+  if (s.length <= max) return s;
+  // count code points so an emoji (surrogate pair) is never cut in half
+  const chars = Array.from(s);
+  return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : s;
 }
 
 export function timeAgo(iso, now = Date.now()) {

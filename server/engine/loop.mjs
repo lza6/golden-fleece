@@ -330,6 +330,7 @@ export class Engine {
       this.changed();
       const res = await this._doLike(page, cand);
       this.store.recordLike({ tweetId: cand.tweetId, ok: res, channelId: cand.channelId });
+      if (res === false) this.store.setLikeState(cand.channelId, cand.tweetId, 'skipped:failed');
       if (res === false) this.log?.warn('like', '点赞失败', { id: cand.tweetId, host: cand.host });
       else this.log?.info('like', res === 'already' ? '该帖此前已赞' : '已点赞', { id: cand.tweetId, host: cand.host });
       this.changed();

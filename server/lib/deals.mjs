@@ -51,6 +51,8 @@ export function canonicalizeUrl(raw) {
     for (const key of [...u.searchParams.keys()]) {
       if (TRACKING_PARAMS.some((re) => re.test(key))) u.searchParams.delete(key);
     }
+    // param order must not split one resource into two channels
+    u.searchParams.sort();
     if (u.pathname.length > 1) u.pathname = u.pathname.replace(/\/+$/, '');
     let out = u.toString();
     // URL.toString adds a trailing "?" when search is empty on some inputs
@@ -113,7 +115,10 @@ export function externalLinks(tweet) {
     if (!raw) continue;
     let host;
     try {
-      host = new URL(raw).hostname.toLowerCase().replace(/^www\./, '');
+      const parsed = new URL(raw);
+      // only real web links become channels — javascript: / data: etc. never do
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue;
+      host = parsed.hostname.toLowerCase().replace(/^www\./, '');
     } catch {
       continue;
     }

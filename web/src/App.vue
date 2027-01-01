@@ -23,9 +23,12 @@ const shuttingDown = ref(false);
 const logBox = ref(null);
 
 const knownIds = new Set();
+const channelIndex = new Map(); // id -> array index inside state.channels
 let seenOnce = false;
 let toastTimer = null;
 let es = null;
+const PAGE = 200;
+const visibleLimit = ref(PAGE);
 
 const settings = reactive({
   keywordsText: '',
@@ -42,12 +45,20 @@ function toast(msg) {
   toastTimer = setTimeout(() => (toastText.value = ''), 2200);
 }
 
+function applyMeta(s) {
+  if (s.engine) state.engine = s.engine;
+  if (s.stats) state.stats = s.stats;
+  if (s.config) state.config = s.config;
+  if ('account' in s) state.account = s.account || null;
+  state.loaded = true;
+}
+
 function applyState(s) {
-  state.engine = s.engine || {};
-  state.stats = s.stats || {};
-  state.config = s.config || state.config;
+  // full frame: meta + every channel
+  applyMeta(s);
   state.channels = s.channels || [];
-  state.account = s.account || null;
+  channelIndex.clear();
+  state.channels.forEach((ch, i) => channelIndex.set(ch.id, i));
   if (seenOnce) {
     for (const ch of state.channels) {
       if (!knownIds.has(ch.id)) {
@@ -58,13 +69,36 @@ function applyState(s) {
   }
   for (const ch of state.channels) knownIds.add(ch.id);
   seenOnce = true;
-  state.loaded = true;
+}
+
+function upsertChannels(list) {
+  if (!Array.isArray(list)) return;
+  for (const ch of list) {
+    const i = channelIndex.get(ch.id);
+    if (i !== undefined) {
+      state.channels[i] = ch;
+    } else {
+      state.channels.push(ch);
+      channelIndex.set(ch.id, state.channels.length - 1);
+      if (seenOnce && !knownIds.has(ch.id)) {
+        newIds.add(ch.id);
+        setTimeout(() => newIds.delete(ch.id), 4000);
+      }
+      knownIds.add(ch.id);
+    }
+  }
 }
 
 function connect() {
   es = new EventSource('/api/events');
   es.addEventListener('state', (e) => {
     try { applyState(JSON.parse(e.data)); } catch { /* ignore malformed frame */ }
+  });
+  es.addEventListener('meta', (e) => {
+    try { applyMeta(JSON.parse(e.data)); } catch { /* ignore malformed frame */ }
+  });
+  es.addEventListener('channels', (e) => {
+    try { upsertChannels(JSON.parse(e.data)); } catch { /* ignore malformed frame */ }
   });
   es.addEventListener('log', (e) => {
     try {
@@ -117,6 +151,9 @@ const channels = computed(() => {
   );
 });
 
+const visibleChannels = computed(() => channels.value.slice(0, visibleLimit.value));
+watch([tab, query, activeTag], () => { visibleLimit.value = PAGE; });
+
 const allTags = computed(() => {
   const m = new Map();
   for (const c of state.channels) for (const t of c.tags || []) m.set(t, (m.get(t) || 0) + 1);
@@ -132,7 +169,9 @@ async function post(url, body) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  return r.json();
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  return j;
 }
 
 async function control(action) {
@@ -140,15 +179,21 @@ async function control(action) {
     await post('/api/control', { action });
     if (action === 'start') toast('已开始采集');
     if (action === 'stop') toast('已停止采集');
-  } catch {
-    toast('操作失败，请检查服务是否在运行');
+  } catch (e) {
+    toast('操作失败：' + (e.message || '服务未响应'));
   }
 }
 
 async function markRead(ch, read = true) {
   if (ch.read === read) return;
+  const prev = ch.read;
   ch.read = read;
-  try { await post('/api/read', { id: ch.id, read }); } catch { /* SSE will resync */ }
+  try {
+    await post('/api/read', { id: ch.id, read });
+  } catch {
+    ch.read = prev; // server refused / unreachable — do not pretend it worked
+    toast('标记失败，请检查金羊毛服务是否在运行');
+  }
 }
 
 function openChannel(ch) {
@@ -191,14 +236,32 @@ async function copySummary(ch) {
 function escHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+const summaryCache = new Map();
 function summaryHtml(ch) {
-  let t = escHtml(ch.summary || '');
+  const key = ch.id + '|' + (ch.tags || []).join(',');
+  const hit = summaryCache.get(key);
+  if (hit !== undefined) return hit;
+  const text = ch.summary || '';
   const terms = [...new Set(ch.tags || [])].filter((x) => x && x.length > 1).sort((a, b) => b.length - a.length).slice(0, 24);
-  for (const kw of terms) {
-    const re = new RegExp(kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-    t = t.replace(re, (m) => `<mark>${m}</mark>`);
+  let out;
+  if (!terms.length) {
+    out = escHtml(text);
+  } else {
+    // single pass over the raw text: escape pieces, wrap matches — never re-scan inserted markup
+    const re = new RegExp(terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+    let last = 0;
+    out = '';
+    let m;
+    while ((m = re.exec(text))) {
+      out += escHtml(text.slice(last, m.index)) + '<mark>' + escHtml(m[0]) + '</mark>';
+      last = m.index + m[0].length;
+      if (m[0].length === 0) re.lastIndex++;
+    }
+    out += escHtml(text.slice(last));
   }
-  return t;
+  if (summaryCache.size > 800) summaryCache.clear();
+  summaryCache.set(key, out);
+  return out;
 }
 
 function timeAgo(iso) {
@@ -209,6 +272,12 @@ function timeAgo(iso) {
   if (s < 3600) return `${Math.floor(s / 60)} 分钟前`;
   if (s < 86400) return `${Math.floor(s / 3600)} 小时前`;
   return `${Math.floor(s / 86400)} 天前`;
+}
+
+function logTime(iso) {
+  const d = new Date(iso || 0);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toTimeString().slice(0, 8); // local hh:mm:ss
 }
 
 function viaLabel(via) {
@@ -373,7 +442,7 @@ watch(
     <template v-if="state.loaded && channels.length">
       <div class="card-list">
         <article
-          v-for="ch in channels"
+          v-for="ch in visibleChannels"
           :key="ch.id"
           class="card"
           :class="{ read: ch.read, 'is-new': newIds.has(ch.id) }"
@@ -388,6 +457,7 @@ watch(
             </div>
             <div class="card-meta-right">
               <span v-if="ch.likeState === 'liked'" class="like-badge" title="已自动点赞">♥ 已赞</span>
+              <span v-else-if="ch.likeState === 'pending'" class="pending-badge" title="已入点赞队列，等待节流窗口">待赞</span>
               <span v-if="ch.read" class="read-badge">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>已看
               </span>
@@ -432,6 +502,11 @@ watch(
             </div>
           </div>
         </article>
+      </div>
+      <div v-if="channels.length > visibleLimit" class="load-more">
+        <button class="btn btn-ghost" @click="visibleLimit += PAGE">
+          显示更多（还有 {{ channels.length - visibleLimit }} 条）
+        </button>
       </div>
     </template>
 
@@ -557,8 +632,8 @@ watch(
         <button class="icon-btn" @click="showLogs = false" title="关闭">✕</button>
       </div>
       <div ref="logBox" class="drawer-body logbox">
-        <div v-for="(l, i) in logs" :key="i" class="logline" :class="l.level">
-          <span class="t">{{ (l.t || '').slice(11, 19) }}</span>
+        <div v-for="(l, i) in logs" :key="(l.t || '') + '|' + (l.tag || '') + '|' + i" class="logline" :class="l.level">
+          <span class="t">{{ logTime(l.t) }}</span>
           <span class="tag">[{{ l.tag }}]</span> {{ l.message }}
           <span v-if="l.err || l.why || l.kw || l.id" class="t">{{ l.err || l.why || l.kw || l.id }}</span>
         </div>
