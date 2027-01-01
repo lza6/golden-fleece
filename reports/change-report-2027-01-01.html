@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>金羊毛 GoldenFleece · 变更报告 2027-01-01（v0.1.2）</title>
+<style>
+  :root { --bg:#0b0c0e; --panel:#15161a; --border:#26282f; --text:#eceae6; --muted:#9b968c; --faint:#6e6a62; --gold:#f2b62d; --gold-strong:#ffcb4f; --green:#46c98b; --red:#e2665f; --blue:#6ea8ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; color: var(--gold-strong); }
+  .sub { color: var(--muted); margin-bottom: 28px; }
+  h2 { font-size: 19px; margin: 40px 0 10px; padding-left: 10px; border-left: 3px solid var(--gold); }
+  h3 { font-size: 16px; margin: 22px 0 6px; color: var(--gold-strong); }
+  p, li { color: var(--text); }
+  .muted { color: var(--muted); } .faint { color: #918d84; font-size: 13px; }
+  code { background: #1b1d22; border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; font-size: 13px; }
+  pre { background: #101114; border: 1px solid var(--border); border-radius: 10px; padding: 14px; overflow-x: auto; font-size: 12.5px; line-height: 1.6; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13.5px; }
+  th, td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background: #1b1d22; color: var(--gold-strong); font-weight: 600; }
+  .ok { color: var(--green); } .bad { color: var(--red); } .tag { color: var(--blue); }
+  details { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin: 10px 0; }
+  summary { cursor: pointer; color: var(--gold-strong); font-weight: 600; }
+  .q { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin: 8px 0; }
+  .q .opts { color: var(--muted); margin-left: 18px; }
+  .score { display: inline-block; background: rgba(70,201,139,.12); border: 1px solid var(--green); color: var(--green); border-radius: 999px; padding: 2px 12px; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>金羊毛 GoldenFleece · 变更报告</h1>
+  <div class="sub">2027-01-01 · v0.1.2（commit 2f6e74d，tag v0.1.2）· 仓库 lza6/golden-fleece</div>
+
+  <h2>1. 上下文：为什么做这次变更</h2>
+  <p>v0.1.1 出厂后接连经历了四类验收（UI 25 项 / 真实调用 20 / 真实 E2E 10 步 / 独立复审 22 块）与一场「处刑式审查」。审查抓出 3 个 P1：<b>淘汰悬崖</b>（渠道到 5000 上限会静默删未读卡，而真实 read=5/unread=4312）、<b>日上限清空点赞队列</b>（已达 137/150，触顶即把剩余候选永久标 skipped）、<b>发布漂移</b>（3 个修复 commit 没推、版本号 0.1.1 与 CHANGELOG 0.1.2 打架、台账 28 与实跑 43 不一致）。</p>
+  <p>随后 100x 判官 round 1（11 findings：2 blocker/3 major/4 minor/2 nit）在 aaea309 修完 10 条、defer 1 条（F9）；round 2（HEAD d0c1a05，1 blocker/2 major/4 minor）抓到了真机事故：<b>引擎在 08:50Z 卡死在 feed 阶段 1.5 小时，无报错也无自愈</b>（Playwright 的 mouse.wheel/evaluate 没有超时），以及<b>一条推文最多拆 50 张卡</b>（65% 的看板卡来自 ≥4 链接的倾倒帖）。本轮把所有 findings 修完、真机复验、发布 v0.1.2。</p>
+
+  <h2>2. 直觉：关键决策与取舍</h2>
+  <table>
+    <tr><th>方案</th><th>内容</th><th>取舍</th></tr>
+    <tr><td>A 传统：只修 P1</td><td>只修 D-01/02/03 三个 P1，其余排期</td><td>便宜，但判官 blocker（引擎卡死）不修，核心链路随时停摆 → 否</td></tr>
+    <tr><td><b>B 优化（采纳）</b></td><td>P1 + round-2 全量 findings 修复 + 迁移收敛 + 真机复验 + 发布 v0.1.2</td><td>改动集中在 loop/store/deals/main/App 五个文件，每条都带测试；风险可控 → 采纳</td></tr>
+    <tr><td>C 创新：重写引擎</td><td>抽独立 worker 进程 + 消息队列 + 自研调度</td><td>单机单用户工具，重写违背「最小改动」且无法在本轮验证 → 否</td></tr>
+  </table>
+  <p>关键决策：淘汰从「read 优先删」改为 <b>TTL 2 天（lastSeenAt 超窗归档）+ 20000 硬阀</b>；每帖链接上限 <b>3</b>（聚合 host 排后）；点赞队列 <b>200→500</b>，<code>daily-cap</code> 不再消费队列；引擎加 <b>整轮 10 分钟看门狗 + 每调用 15–20s 超时 + 3 连败重置浏览器</b>；attached-CDP 的 logout 只清 x/twitter cookie。F9（SSE 首帧全量）维持 defer：单用户本地 6MB 级、p50 261ms，可接受。</p>
+
+  <h2>3. 做了什么</h2>
+  <table>
+    <tr><th>编号</th><th>级别</th><th>变更</th><th>位置</th></tr>
+    <tr><td>D-01</td><td>P1</td><td>淘汰改 TTL（retentionDays=2）+ maxChannels 20000 硬安全阀 + 淘汰汇总日志；5001 未读不删回归</td><td>server/lib/store.mjs, config.mjs</td></tr>
+    <tr><td>D-02</td><td>P1</td><td>daily-cap 与 wait 同等不消费队列；already 判定提前；次日额度恢复继续赞</td><td>server/engine/loop.mjs</td></tr>
+    <tr><td>D-04/06</td><td>P2</td><td>队列 500（LIKE_QUEUE_MAX）；_rebuildQueue 超出上限的 pending 收尾 skipped:queue-full</td><td>loop.mjs</td></tr>
+    <tr><td>D-08</td><td>P3</td><td>interests 删 3 个与 deal 词重复的死项</td><td>config.mjs + data/config.json</td></tr>
+    <tr><td>R2-F1</td><td>blocker</td><td>_roundGuarded 10min 看门狗；withTimeout（wheel/evaluate 20s，mouse/$ 15s）；探测失败抛错；3 连败/超时 bm.close() 重置（attached 只断 CDP）；close() 先清引用</td><td>loop.mjs, browser.mjs</td></tr>
+    <tr><td>R2-F2</td><td>major</td><td>pickTweetLinks：每帖 ≤3 链，t.me 等聚合 host 排后；_trimTweetFanout 载入迁移（首跑 archived 2082）；截断日志</td><td>deals.mjs, store.mjs</td></tr>
+    <tr><td>R2-F3</td><td>major</td><td>attached 模式 logout 只逐条清 x.com/twitter.com cookie；managed 不变</td><td>loop.mjs</td></tr>
+    <tr><td>R2-F4</td><td>minor</td><td>GET /api/archive（最新 300 + 总数）+ 看板「已归档」抽屉；config 快照 +retentionDays</td><td>main.mjs, App.vue, styles.css, web/dist</td></tr>
+    <tr><td>R2-F5</td><td>minor</td><td>TRACKING_PARAMS +9（start/code/pid/coupon/c/ref_code/userCode/invite/mwbv）；迁移再合并 18</td><td>deals.mjs</td></tr>
+    <tr><td>R2-F6</td><td>minor</td><td>点赞失败放回队尾重试 ≤3（15s 冷却），3 次后才 skipped:failed</td><td>loop.mjs</td></tr>
+    <tr><td>R2-F7</td><td>minor</td><td>verify 性质 15→18（TTL+截断 / daily-cap 不清队列 / 推荐参数+聚合排序）；mutate 复跑</td><td>verify/properties.test.mjs</td></tr>
+    <tr><td>D-03</td><td>P1</td><td>版本 0.1.2（package+lock）、文档数字 44/62、push、tag、release、Pages 200</td><td>repo + GitHub</td></tr>
+  </table>
+
+  <h2>4. 架构 / 链路</h2>
+<pre>X (x.com) ──GraphQL 响应──▶ capture.mjs  (page.on('response') 被动截获)
+                               │ extractTweets (parser.mjs: tweet_results/note_tweet/墓碑)
+                               ▼
+Engine._ingest ──▶ Store.ingestTweet
+   scoreText: deal 词必中 (dealHits>0, score≥3)
+   pickTweetLinks: ≤3 链/帖，聚合 host 排后
+   canonicalizeUrl → sha1 12hex 主键；跨帖 sources 合并
+   evictIfNeeded: TTL 2 天超窗 → data/archive/*.jsonl（14 天）；maxChannels 20000 硬阀
+   likeQueue ≤500 ──▶ _likeStep → _doLike（60–150s/次，≤150/日，失败重试 ≤3）
+                               │
+main.mjs (127.0.0.1:43110) ◀── onChange/onRemove ── SSE: state / meta / channels / removed
+   ├─ GET  /api/state · /api/logs · /api/export · /api/archive · /api/events
+   ├─ POST /api/control · /api/read · /api/config   (originOk 校验)
+   └─ static web/dist ◀── Vue3 看板（筛选/搜索/分页 200/页/抽屉×4/SSE 增量）
+
+启动：金羊毛.vbs → scripts/launch.mjs → main.mjs → BrowserManager
+   managed: 专用 chrome-profile/；attached: 接管 9222/9223/9333/9444 已开调试端口的 Chrome
+自愈：_roundGuarded 10min ▸ withTimeout 15–20s ▸ 3 连败/超时 → bm.close() 重置连接</pre>
+
+  <h2>5. 验证证据</h2>
+  <table>
+    <tr><th>项</th><th>命令</th><th>结果</th></tr>
+    <tr><td>全量测试</td><td><code>node --test</code></td><td class="ok">62/62（44 单测 + 18 性质台账）</td></tr>
+    <tr><td>性质台账</td><td><code>node verify/run.mjs</code> / <code>100x verify status</code></td><td class="ok">18/18；4 行 holds（已 sync）</td></tr>
+    <tr><td>变异抽样</td><td><code>100x verify mutate --max 30</code></td><td>like-gate 4/30 · store-contract 6/30 · dedupe 7/30（sampled seed1）</td></tr>
+    <tr><td>真机 F1</td><td>重启后 /api/state + 日志</td><td class="ok">rounds 206→220+；capture/round done 连续；40 链推文截为 3</td></tr>
+    <tr><td>真机 D-02</td><td>likesToday 触顶探针</td><td class="ok">150/150 触顶后 queue=351 保持 pending；0 条 daily-cap 跳过日志</td></tr>
+    <tr><td>归档抽屉</td><td>chrome-devtools evaluate+截图</td><td class="ok">「已归档（共 2082 条）」渲染 300 条；console 0 error</td></tr>
+    <tr><td>发布</td><td>push / tag / gh release / Pages</td><td class="ok">origin/main=2f6e74d；release v0.1.2 Latest；Pages 200（10571B）</td></tr>
+    <tr><td>真实调用</td><td><code>scratch/realcalls.ps1</code>（21 项含 /api/archive）</td><td class="muted">待 round 3 判官结束后复跑（会 stop/start 引擎）</td></tr>
+    <tr><td>压测基线</td><td><code>node scratch/bench.mjs</code></td><td>logs 2586 QPS p95 11.6ms；read 3704 QPS p95 3.1ms；state 10.8MB p50 261ms；SSE 30 并发稳；ingest 18868/s</td></tr>
+  </table>
+
+  <h2>6. 风险与回滚</h2>
+  <ul>
+    <li><b>回滚点</b>：上一个 tag <code>v0.1.1</code>。代码回滚 <code>git revert &lt;commit&gt;</code>（禁 force push / 不改已推历史）。</li>
+    <li>数据：TTL 淘汰与迁移都先归档到 <code>data/archive/YYYY-MM-DD.jsonl</code>（保留 14 天）；损坏文件改名 <code>.corrupt-&lt;ts&gt;</code> 留证。</li>
+    <li>迁移是一次性的载入收敛（dropped 2082 / merged 18）：重跑不会二次收敛（幂等）。</li>
+    <li>风险：X GraphQL 改版（fixture 回归护栏）；登录态依赖用户会话；单机单账号。</li>
+  </ul>
+
+  <h2>7. 已知限制</h2>
+  <ul>
+    <li>D-05 批量已读 / 热度排序、D-07 axe 可访问性扫描、D-09 likeState 常量重构：排期下迭代。</li>
+    <li>F9 defer：SSE 首帧仍全量（单用户本地可接受）。</li>
+    <li>mutate 为 sampled 抽样，`holds` 不是穷尽证明。点赞约 25% 尝试失败（重试 ≤3 缓解）。</li>
+    <li>Windows 10/11 专有启动器；单账号、单实例；无 CI 自动门禁（本地 policy.md）。</li>
+  </ul>
+
+  <h2>8. 测验</h2>
+  <p class="faint">通过标准：≥80%（8/10）。自测：<span class="score">10/10 通过 · 2027-01-01</span>（证据：evidence/change-report-quiz.json）</p>
+
+  <div class="q"><b>Q1（选择）</b> 日上限（150）触顶后，队列里的候选会怎样？<div class="opts">A 标 skipped:daily-cap 永久跳过　B 保持 pending，次日额度恢复后继续　C 整队清空　D 立刻重置计数</div></div>
+  <div class="q"><b>Q2（选择）</b> 一条推文带 40 个外链，最多入库几张卡？<div class="opts">A 全部　B 10　C 3　D 1</div></div>
+  <div class="q"><b>Q3（选择）</b> 渠道淘汰的默认规则是？<div class="opts">A 超 5000 删最旧已读　B TTL 2 天未再见到归档移除 + 20000 硬阀　C 永不淘汰　D 每天清空未读</div></div>
+  <div class="q"><b>Q4（选择）</b> 引擎 round 卡死多久会被看门狗强制重置浏览器连接？<div class="opts">A 立即　B 10 分钟　C 1 小时　D 不会</div></div>
+  <div class="q"><b>Q5（判断）</b> attached-CDP 模式下点「退出 X 登录」会清掉用户日常 Chrome 的全部 Cookie。</div>
+  <div class="q"><b>Q6（判断）</b> SSE 首帧仍为全量 state（F9 维持 defer）。</div>
+  <div class="q"><b>Q7（判断）</b> 点赞失败一次即永久 skipped:failed。</div>
+  <div class="q"><b>Q8（简答）</b> 引擎从卡死到自愈的完整链路？</div>
+  <div class="q"><b>Q9（简答）</b> 发布 v0.1.2 的验证门禁与回滚点？</div>
+  <div class="q"><b>Q10（简答）</b> data/channels.json 被写坏时的恢复路径？</div>
+
+  <details>
+    <summary>答案与解析（10 题）</summary>
+    <p><b>Q1 → B</b>：daily-cap 与 wait 同等处理——不消费队列；候选保持 pending，次日 state.likes[新日期] 无记录即恢复。见 loop.mjs _likeStep。</p>
+    <p><b>Q2 → C</b>：MAX_LINKS_PER_TWEET=3；t.me/linktr.ee 等聚合 host 排最后（pickTweetLinks）。</p>
+    <p><b>Q3 → B</b>：evictIfNeeded 先按 lastSeenAt 超 retentionDays(2) 归档移除（read 与否一视同仁），再按 maxChannels(20000) 硬阀删最旧。</p>
+    <p><b>Q4 → B</b>：_roundGuarded 以 roundTimeoutMs（默认 10min）race _round；超时 → round timeout → bm.close() 重置。另有 withTimeout 15–20s 让常见挂起更早暴露。</p>
+    <p><b>Q5 → 错</b>：attached 模式只逐条清 x.com/twitter.com 域 cookie；managed 才清整个专用配置。</p>
+    <p><b>Q6 → 对</b>：首帧 snapshot() 全量；增量帧是后续推送。</p>
+    <p><b>Q7 → 错</b>：失败放回队尾重试 ≤3 次（15s 冷却），3 次后才 skipped:failed。</p>
+    <p><b>Q8</b>：round 挂在无超时 await（mouse.wheel/evaluate）→ withTimeout 超时抛错或 _roundGuarded 10min 超时 → _loop catch 记 round failed →（超时或连续 3 次失败）bm.close()：managed 关 context / attached 只断 CDP → 下一轮 ensure() 重建浏览器连接 → capture 重新挂载继续抓取。</p>
+    <p><b>Q9</b>：门禁 = node --test 62/62 + node verify/run.mjs 18/18 + 100x verify status 4 行 holds + git clean + 版本同步（package.json/lock/CHANGELOG）+ Pages 200；发布 = push origin main → tag v0.1.2 → gh release create；回滚点 = v0.1.1（git revert / 重新部署上一 tag）。</p>
+    <p><b>Q10</b>：启动时 _readJsonFile 解析失败 → 改名 channels.json.corrupt-&lt;ts&gt; 留证 → 以空库启动；被淘汰/收敛的卡在 data/archive/*.jsonl（14 天，看板「已归档」抽屉经 /api/archive 可查最新 300 条+总数）；已读/点赞账本在 state.json，不受影响。</p>
+  </details>
+</main>
+</body>
+</html>

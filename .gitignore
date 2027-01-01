@@ -16,6 +16,7 @@ site/ssr/
 .beads/
 .dolt/
 .agents/
+.agent/
 .claude/
 .codex/
 .cline/
