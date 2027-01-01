@@ -105,3 +105,14 @@
 | F5 推荐码参数拆卡 | minor | TRACKING_PARAMS +9（start/code/pid/coupon/c/ref_code/userCode/invite/mwbv）；迁移再合并 18 | 单测 + 迁移日志 |
 | F6 点赞失败永久 skip | minor | 失败放回队尾重试 ≤3 次（15s 冷却），3 次后才 skipped:failed | 单测 |
 | F7 mutation 击杀率弱 | minor | `properties.test.mjs` 15→18 项（TTL+截断 / daily-cap 不清队列 / 推荐参数+聚合排序）+ mutate 复跑 | `verify/mutation/*.txt` |
+
+## 8. 主控编排轮（挂机收菜，2027-01-01 晚）
+
+| 子任务 | 角色 | 输入 / 输出 | 验收 | 状态 |
+|---|---|---|---|---|
+| 技能与记忆体系 | memory-keeper | `.agent/rules.md` + 8 skills + 7 memory | 覆盖 add-new-api/add-new-feature/release-checklist/incident-rollback/verification-matrix/code-review-checklist/project-audit-sop/high-concurrency-checklist；audit-history/verified-scope/known-issues/optimization-log/change-index/decisions/tested-scope | ✅ Done（gitignored 本地） |
+| HTML 变更报告 + 测验 | worker | `reports/change-report-2027-01-01.html`（8 节 + 10 题答案） | 自测 10/10（≥80%）记录在 `evidence/change-report-quiz.json`；impeccable 对比度修复 | ✅ Done |
+| 方案对比（3 方案） | 主控 | 报告 §2：A 只修 P1 / B 全量修复+复验（采纳）/ C 重写引擎（否） | 权衡矩阵落盘 | ✅ Done |
+| realcalls v0.1.2 复跑 | verifier | `scratch/realcalls.ps1`（+archive → 21 项） | 全 pass；`evidence/realcalls/realcalls.json` | ⏳ 待 round 3 判官结束后（会 stop/start 引擎） |
+| 判官 round 3（UI/UX） | reviewer(subagent opus/max) | brief → findings → triage → 修复 | green light 或轮次上限 | 🔄 运行中 |
+| Agent 管理 Agent | explorer(subagent) | 外部高价值实践 backlog（≤12 条，带来源/适用性/收益/风险/effort） | 主控评估入 backlog；停止条件=无新增高价值项 | 🔄 运行中 |
