@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.3 — 2027-01-01（外部实践 backlog 首批，未发布）
+## v0.1.3 — 2027-01-01（外部实践 backlog 首批 + 判官 round-3 UI/UX 修复）
 
 - **B-01** 大库写盘节流自适应：渠道 >2000 时 `saveSoon` 去抖 2.5s→15s（`_saveDelay()`），压缩 6MB 级整库重写的写入放大；崩溃最多丢最近 15s 新卡（下一轮重扫）。
 - **B-02** `_writeAtomic` 加 fsync（`writeFileSync(tmp, data, { flush: true })`）；`saveConfig` 改 tmp+rename 原子写。
