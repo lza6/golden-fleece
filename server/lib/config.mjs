@@ -14,7 +14,7 @@ export const DEFAULT_CONFIG = {
   searchKeywordsPerRound: 2,
   roundGapSec: 30,
   keywords: ['羊毛', '免费 API', '免费额度', '白嫖', 'DeepSeek 免费', '免费 VPS', '学生 免费'],
-  interests: ['api', 'token', '额度', 'deepseek', 'claude', 'openai', 'gpt', 'gemini', '大模型', 'llm', '算力', 'vps', '云', 'free', '免费', 'server', 'gpu'],
+  interests: ['api', 'token', 'deepseek', 'claude', 'openai', 'gpt', 'gemini', '大模型', 'llm', '算力', 'vps', '云', 'server', 'gpu'],
   dealKeywords: [
     '羊毛', '白嫖', '免费', '免费额度', '免费领', '限免', '领取', '赠送', '额度', '试用',
     '兑换码', '优惠码', '优惠', '学生', '教育', '补贴', '抵扣', '代金券', '抽奖', '福利',
@@ -23,7 +23,8 @@ export const DEFAULT_CONFIG = {
   ],
   dealThreshold: 3,
   like: { enabled: true, minIntervalSec: 60, maxIntervalSec: 150, maxPerDay: 150 },
-  maxChannels: 5000,
+  maxChannels: 20000,
+  retentionDays: 2,
   logKeepDays: 7,
   cdpPorts: [9222, 9223, 9333, 9444],
 };

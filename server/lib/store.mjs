@@ -218,24 +218,35 @@ export class Store {
   }
 
   evictIfNeeded() {
-    const max = this.cfg.maxChannels ?? 5000;
-    if (this.channels.size <= max) return;
-    const removable = [...this.channels.values()]
-      .filter((c) => c.read)
-      .sort((a, b) => new Date(a.lastSeenAt) - new Date(b.lastSeenAt) || new Date(a.firstSeenAt) - new Date(b.firstSeenAt));
-    const all = [...this.channels.values()].sort((a, b) => new Date(a.lastSeenAt) - new Date(b.lastSeenAt));
-    let archived = 0;
+    const max = this.cfg.maxChannels ?? 20000;
+    const ttlCutoff = Date.now() - (this.cfg.retentionDays ?? 2) * 86400000;
+    const byAge = [...this.channels.values()].sort(
+      (a, b) => new Date(a.lastSeenAt) - new Date(b.lastSeenAt) || new Date(a.firstSeenAt) - new Date(b.firstSeenAt)
+    );
     const removed = [];
-    for (const ch of [...removable, ...all]) {
-      if (this.channels.size <= max) break;
-      if (!this.channels.has(ch.id)) continue; // already evicted via the first list
+    const drop = (ch) => {
       this.channels.delete(ch.id);
       removed.push(ch.id);
       this._archive(ch);
-      archived++;
-      this.log?.info('store', 'evicted channel', { id: ch.id, host: ch.host });
+    };
+    let ttl = 0;
+    for (const ch of byAge) {
+      // oldest-first: once one channel is inside the window the rest are too
+      if (!(Date.parse(ch.lastSeenAt || '') < ttlCutoff)) break;
+      drop(ch);
+      ttl++;
     }
-    if (archived) this._rotateArchive();
+    let cap = 0;
+    for (const ch of byAge) {
+      if (this.channels.size <= max) break;
+      if (this.channels.has(ch.id)) {
+        drop(ch);
+        cap++;
+      }
+    }
+    if (!removed.length) return;
+    this.log?.info('store', '淘汰渠道', { ttl, cap, size: this.channels.size });
+    this._rotateArchive();
     this._emitRemoved(removed);
   }
 

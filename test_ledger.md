@@ -4,7 +4,7 @@
 
 | 台账 ID | 类型 | 命令 / 入口 | 最近结果 | 证据 |
 |---|---|---|---|---|
-| U1 | 单元测试（28 项） | `node --test "test/*.test.mjs"` | 28 pass / 0 fail | 终端输出（v0.1.1 提交前） |
+| U1 | 单元测试（33 项） | `node --test "test/*.test.mjs"`（全量 `node --test` 48 项） | 33 pass / 0 fail（全量 48/48） | 终端输出（v0.1.2，含 TTL 淘汰 / daily-cap 不清队列 / 队列重建 6 个新用例） |
 | U2 | 性质台账 sampled（15 项，4 行） | `node verify/run.mjs` | 15 pass / 0 fail；3+1 行 ledger `holds` | `verify/ledger.tsv`、`verify/red/*.txt`、`verify/mutation/*.txt` |
 | U3 | mutate 注入 | `100x verify mutate <id> --max 30` ×4 行 | 注入 120、击杀 8+7+2+10=27（sampled，seed 1） | `verify/mutation/*.txt` |
 | C1 | 真实调用矩阵（20 项） | `scratch/realcalls.ps1`（→ `/api/state` 等） | 20/20 pass | `evidence/realcalls/realcalls.json` |

@@ -85,17 +85,48 @@ test('read state flips and persists across reload', () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('eviction keeps the store bounded and prefers oldest read channels', () => {
+test('eviction: TTL removes channels unseen for retentionDays, read or not', () => {
   const dir = tmpDir();
-  const store = new Store(dir, { ...cfg, maxChannels: 2 }, null);
+  const store = new Store(dir, { ...DEFAULT_CONFIG, retentionDays: 2 }, null);
+  store.ingestTweet(dealTweet('60', 'https://old.example.com/deal'));
+  const old = [...store.channels.values()][0];
+  old.lastSeenAt = new Date(Date.now() - 3 * 86400000).toISOString();
+  store.ingestTweet(dealTweet('61', 'https://fresh.example.com/deal'));
+  assert.ok(!store.channels.has(old.id), 'stale channel is evicted after TTL');
+  assert.equal(store.channels.size, 1);
+  assert.equal(fs.readdirSync(path.join(dir, 'archive')).length, 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('eviction: 5001 fresh unread channels are all kept, nothing is silently deleted', () => {
+  const dir = tmpDir();
+  const store = new Store(dir, { ...DEFAULT_CONFIG }, null);
+  const now = new Date().toISOString();
+  for (let i = 0; i < 5001; i++) {
+    store.channels.set(`c${i}`, {
+      id: `c${i}`, url: `https://h${i}.example.com/`, canonicalUrl: `https://h${i}.example.com/`,
+      host: `h${i}.example.com`, path: '/', summary: 'x', tags: [], score: 3, sources: [],
+      read: false, readAt: null, likeState: null, firstSeenAt: now, lastSeenAt: now,
+    });
+  }
+  store.evictIfNeeded();
+  assert.equal(store.channels.size, 5001, 'unread channels inside the retention window are never evicted');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('eviction: hard cap still bounds the store, dropping the oldest by lastSeenAt', () => {
+  const dir = tmpDir();
+  const store = new Store(dir, { ...DEFAULT_CONFIG, maxChannels: 2 }, null);
   store.ingestTweet(dealTweet('40', 'https://a.example.com/one'));
   store.ingestTweet(dealTweet('41', 'https://b.example.com/two'));
-  const first = [...store.channels.values()][0];
+  const [first, second] = [...store.channels.values()];
+  first.lastSeenAt = new Date(Date.now() - 3000).toISOString();
+  second.lastSeenAt = new Date(Date.now() - 2000).toISOString();
   store.markRead(first.id, true);
-  // third channel pushes over the cap of 2 → the read one goes
+  // third channel pushes over the cap of 2 → the oldest goes
   store.ingestTweet(dealTweet('42', 'https://c.example.com/three'));
   assert.equal(store.channels.size, 2);
-  assert.ok(!store.channels.has(first.id), 'oldest read channel should be evicted');
+  assert.ok(!store.channels.has(first.id), 'oldest channel is evicted by the hard cap');
   const archived = fs.readdirSync(path.join(dir, 'archive'));
   assert.equal(archived.length, 1);
   fs.rmSync(dir, { recursive: true, force: true });

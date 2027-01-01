@@ -45,3 +45,14 @@ ts	id	event	commit	hash	note	result
 2027-01-01T08:46:32Z	dedupe-invariants	sync	b6217d2	a5600cd183883431	F2 去重计分：dealKeywords 权重 2 + 非重叠 interests 权重 1，必须命中 deal 词；F4 新增 17 个展示参数与 github 路径归一	holds
 2027-01-01T08:46:33Z	store-contract	sync	b6217d2	2c2f86242bbd4c3e	F2 ingest 增加 dealHits 门槛；F4 载入迁移合并重规范化渠道；F8 新渠道/去重合并日志；F10 淘汰 _emitRemoved	holds
 2027-01-01T08:46:33Z	like-gate-preconditions	sync	b6217d2	3c7c5c5da8fcedba	F1 capture 每轮重挂 (WeakSet 去重)；F6 失败不占节流窗、_doLike 等待 like/unlike 12s+reload 重试	holds
+2027-01-01T09:52:57Z	dedupe-invariants	run	930b8af	a5600cd183883431	exit 0, 3.4 s	holds
+2027-01-01T09:53:00Z	store-contract	run	930b8af	73b7009ad2ef44d5	exit 0, 3.1 s	holds
+2027-01-01T09:53:03Z	like-gate-preconditions	run	930b8af	077c3b3622818b3a	exit 0, 3.1 s	holds
+2027-01-01T09:53:06Z	parser-extraction	run	930b8af	8428912e237ae290	exit 0, 3 s	holds
+2027-01-01T09:53:10Z	store-contract	sync	930b8af	73b7009ad2ef44d5	读 store.mjs evictIfNeeded 改动：TTL 淘汰（retentionDays=2，lastSeenAt 超窗才归档移除，read 与否都按 TTL）+ maxChannels 20000 硬安全阀（超限按 lastSeenAt 最旧淘汰）；5001 未读窗口内不删有新测试。重跑 verify run 15/15 通过	holds
+2027-01-01T09:53:10Z	like-gate-preconditions	sync	930b8af	077c3b3622818b3a	读 loop.mjs 改动：_likeGate 把 already 判定提到 daily-cap 前；_likeStep 对 daily-cap 与 wait 同等处理——不消费队列（候选留待次日），已赞候选仍滚出。重跑 verify run 15/15 通过	holds
+2027-01-01T09:58:35Z	dedupe-invariants	run	930b8af	a5600cd183883431	exit 0, 3.8 s	holds
+2027-01-01T09:58:39Z	store-contract	run	930b8af	73b7009ad2ef44d5	exit 0, 4 s	holds
+2027-01-01T09:58:43Z	like-gate-preconditions	run	930b8af	21d6d982ad707b43	exit 0, 3.5 s	holds
+2027-01-01T09:58:46Z	parser-extraction	run	930b8af	8428912e237ae290	exit 0, 3.4 s	holds
+2027-01-01T09:58:50Z	like-gate-preconditions	sync	930b8af	21d6d982ad707b43	读 loop.mjs 二改：likeQueue 上限 200→500（LIKE_QUEUE_MAX 统一 _ingest 与 _rebuildQueue）；_rebuildQueue 把超出上限/无来源的 pending 标 skipped:queue-full 不再永久悬挂。重跑 verify run 15/15 通过	holds

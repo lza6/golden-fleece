@@ -1,6 +1,6 @@
 # workflow_status.md — 金羊毛 GoldenFleece 主控编排台账
 
-更新时间：2027-01-01（v0.1.1 + 四类验收 + 100x 收尾轮）
+更新时间：2027-01-01（v0.1.1 + 四类验收 + 100x 收尾轮 + 处刑审查 P1 修复轮）
 执行环境：Windows 10 / Node v24.22.3 / Chrome 159.0.8154.113 / 仓库 `Desktop/自动羊毛/golden-fleece`（lza6/golden-fleece）
 
 ## 0. 技能检查记录
@@ -52,7 +52,7 @@
 
 ## 3. 真实验证结果（本轮前已完成，证据在 evidence/）
 
-- 单测 `node --test "test/*.test.mjs"`：**28/28**（Node 24.22.3）
+- 单测 `node --test "test/*.test.mjs"`：**33/33**（全量 `node --test` 48/48；Node 24.22.3）
 - verify 性质：`node verify/run.mjs` **15/15**，ledger 4 行 holds
 - 真实调用：**20/20**（含 bad-json→400、GET /api/control→405、evil-origin→403、burst 20）
 - UI 按钮级：**25/25**；100x shots：**0 broken / 55329 元素**
@@ -75,3 +75,19 @@
 
 - 无阻塞。
 - 风险：登录态依赖用户自有 X 会话；X 改版会改 GraphQL schema（fixture 回归护栏 + 解析器容错）；单机单账号。
+
+## 6. 处刑式审查（Executioner v2.0）与 P1 修复
+
+裁定：⚠️ 修了再上（3 个 P1）。修复进度：
+
+| 缺陷 | 级别 | 修复 | 验证 | 状态 |
+|---|---|---|---|---|
+| D-01 淘汰悬崖（5000 上限删未读；真实 4317 张 read=5） | P1 | TTL 淘汰（`retentionDays=2`，lastSeenAt 超窗归档移除）+ `maxChannels` 20000 硬安全阀 + 淘汰汇总日志 | 新测：TTL 移除 / 5001 未读不删 / 硬上限按最旧淘汰；`node --test` 48/48；verify 4 行 holds | ✅ Verified |
+| D-02 日上限清空队列（复现 pending→skipped:daily-cap queue=0） | P1 | `daily-cap` 与 `wait` 同等不消费队列；`already` 提前 | 新测：cap 满队列保持 pending / 额度恢复后点赞 / 已赞仍滚出 | ✅ Verified |
+| D-03 发布漂移（3 未推 commit / 0.1.1 vs CHANGELOG 0.1.2 / 台账 28 vs 实跑） | P1 | package 0.1.2；test_ledger/README/policy 数字同步（33/48）；commit→push→tag→release v0.1.2 | 待 round-2 判官回执后发版 | 🔄 进行中 |
+| D-04 queue-full 67% | P2 | 队列上限 200→500（`LIKE_QUEUE_MAX` 统一 `_ingest`/`_rebuildQueue`） | 单测：_rebuildQueue 502→500+2 | ✅ Verified |
+| D-06 pending 悬挂 22 | P2 | 超出上限/无来源的 pending 标 `skipped:queue-full` 收尾 | 同上 | ✅ Verified |
+| D-08 interests 死项（额度/free/免费） | P3 | DEFAULT_CONFIG + data/config.json 各删 3 项 | 无行为变化（这些词只按 deal 词计分） | ✅ 已修 |
+| D-05 批量已读/热度排序 | P2 | 排期下迭代 | — | ⏳ 已排期 |
+| D-07 axe 可访问性扫描 | P2 | 排期下迭代 | — | ⏳ 已排期 |
+| D-09 likeState 魔法字串 | P3 | 待办池（纯风格重构，无行为变化） | — | ⏳ 待办池 |

@@ -3,6 +3,7 @@ import { attachCapture } from './capture.mjs';
 import { countChromeProcesses } from './browser.mjs';
 
 const HOME = 'https://x.com/home';
+const LIKE_QUEUE_MAX = 500;
 
 export class Engine {
   constructor({ store, logger, config, browserManager, onChange }) {
@@ -31,9 +32,12 @@ export class Engine {
       .filter((c) => c.likeState === 'pending')
       .sort((a, b) => new Date(a.firstSeenAt) - new Date(b.firstSeenAt));
     for (const ch of pending) {
-      if (this.likeQueue.length >= 200) break;
       const src = ch.sources?.[0];
-      if (!src) continue;
+      if (this.likeQueue.length >= LIKE_QUEUE_MAX || !src) {
+        // surplus pending would otherwise linger forever with no queue slot
+        this.store.setLikeState(ch.id, src?.tweetId, 'skipped:queue-full');
+        continue;
+      }
       this.likeQueue.push({ tweetId: src.tweetId, tweetUrl: src.tweetUrl, handle: src.handle, channelId: ch.id, host: ch.host, queuedAt: Date.now() });
     }
     if (this.likeQueue.length) this.log?.info('like', '从 pending 恢复点赞队列', { count: this.likeQueue.length });
@@ -283,7 +287,7 @@ export class Engine {
           if (tw.favorited) { ch.likeState = 'skipped:already-liked-on-x'; continue; }
           if (!this.cfg.like?.enabled) continue;
           if (queued) { ch.likeState = 'skipped:same-tweet'; continue; }
-          if (this.likeQueue.length >= 200) { ch.likeState = 'skipped:queue-full'; continue; }
+          if (this.likeQueue.length >= LIKE_QUEUE_MAX) { ch.likeState = 'skipped:queue-full'; continue; }
           ch.likeState = 'pending';
           this.likeQueue.push({ tweetId: tw.id, tweetUrl: tw.tweetUrl, handle: tw.handle, channelId: ch.id, host: ch.host, queuedAt: Date.now() });
           queued = true;
@@ -301,10 +305,10 @@ export class Engine {
     if (!like.enabled) return 'disabled';
     if (!this.running) return 'stopped';
     const day = this.store.state.likes[todayStr()];
-    if ((day?.count || 0) >= (like.maxPerDay ?? 150)) return 'daily-cap';
     if ((day?.ids || []).includes(cand.tweetId)) return 'already';
     const ch = this.store.channels.get(cand.channelId);
     if (ch && (ch.likeState === 'liked' || ch.sources?.some((s) => s.tweetId === cand.tweetId && s.liked))) return 'already';
+    if ((day?.count || 0) >= (like.maxPerDay ?? 150)) return 'daily-cap';
     if (Date.now() < (this.store.state.nextLikeAt || 0)) return 'wait';
     return 'ok';
   }
@@ -315,7 +319,8 @@ export class Engine {
     while (this.likeQueue.length && this.running) {
       const cand = this.likeQueue[0];
       const gate = this._likeGate(cand);
-      if (gate === 'wait') return;
+      // daily-cap is temporary: keep the candidate queued for tomorrow instead of burning it
+      if (gate === 'wait' || gate === 'daily-cap') return;
       if (gate !== 'ok') {
         this.likeQueue.shift();
         this.store.setLikeState(cand.channelId, cand.tweetId, `skipped:${gate}`);
