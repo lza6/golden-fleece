@@ -116,3 +116,4 @@
 | realcalls v0.1.2 复跑 | verifier | `scratch/realcalls.ps1`（+archive → 21 项） | 全 pass；`evidence/realcalls/realcalls.json` | ⏳ 待 round 3 判官结束后（会 stop/start 引擎） |
 | 判官 round 3（UI/UX） | reviewer(subagent opus/max) | brief → findings → triage → 修复 | green light 或轮次上限 | 🔄 运行中 |
 | Agent 管理 Agent | explorer(subagent) | 外部高价值实践 backlog（≤12 条，带来源/适用性/收益/风险/effort） | 主控评估入 backlog；停止条件=无新增高价值项 | 🔄 运行中 |
+| 计划文档审计（§10） | doc-auditor（主控兼） | 扫描 repo md 5 份 + 本地 md/目录 | 结论：无「改进指南/计划/清单」类待办文档；5 份均为门面/长期台账/规范 → 保留例外；可删清单为空，无需归档目录 | ✅ Done |
