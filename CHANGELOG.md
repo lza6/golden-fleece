@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.1.2 — 2027-01-01（round-1 判官 findings 修复）
+
+- **F1 [blocker]** 页面被关/崩后重建时，capture 监听随每轮 `_round()` 重挂（WeakSet 按 page 去重），不再出现「状态显示刷推荐流但不再入库」。
+- **F2 [blocker]** 羊毛判定必须命中至少一个 deal 词；兴趣词不再对 deal 词双重计分（免费/free/额度）。真机抽检新入库渠道 score 7–15，单字噪声消失。
+- **F3** 恢复 data/config.json 中文关键词（上一轮 PowerShell 验收脚本 UTF-8 事故导致被写成 ??）；realcalls.ps1 改为 UTF-8 字节体。
+- **F4** URL 归一补 17 个展示/促销参数（lang/pli/usp/promo_campaign…）、github.com 路径小写去 .git；载入时自动迁移合并重复卡（实测 merged 19 / migrated 475）。
+- **F5** 便携 Node 场景：bootstrap 把 node 目录加入 PATH，launch.mjs 优先用 process.execPath 旁的 npm。
+- **F6** 点赞失败不再白占 60–150s 节流窗：_doLike 等待 like/unlike 12s + reload 重试一次；失败仅 15s 冷却。
+- **F7** 真实抓包 fixture 二次脱敏（0 真实账号 / 0 真邮箱）。
+- **F8** store 日志新增「新渠道」「去重合并」事件。**F10** 淘汰渠道经 SSE `removed` 事件同步到标签页。**F11** 每日点赞上限允许设 0。
+- **F9 defer**：SSE 首帧仍为全量（本地 0.057s，单用户工具；记录为已知取舍）。
+
 ## v0.1.1 — 2027-01-01
 
 四类验收（UI 截图 / 真实调用 / 真实 E2E / 独立代码复审）后的修复版。

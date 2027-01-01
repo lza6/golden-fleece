@@ -68,7 +68,8 @@
 ## 4. 独立审查记录
 
 - R1（上一轮）：claude -p 分块复审 22 块完成 14 块 → 2 个真 P1（原子写盘、engine 页关闭复活）+ 若干 P2/P3 已修（commit 54ee6f6）。8 块因本地网关超时未完成（诚实 partial）。
-- R2（本轮）：100x 官方判官 subagent（opus/effort max，round 1/5，lens=code）→ 见 `.100x/review/findings.md`；triage 记录在 `.100x/review/triage.md`。
+- R2（本轮）round 1：100x 判官 subagent（opus/effort max）→ 11 findings（2 blocker / 3 major / 4 minor / 2 nit），Ready to ship: **no**。triage：10 accept 全修（commit aaea309：F1 capture 重挂、F2 判定必须命中 deal 词、F4 归一+迁移合并 19 张、F5 便携 node npm、F6 点赞重试、F7 fixture 脱敏、F8 日志、F10 removed 事件、F11 上限 0；F3 数据事故修复），1 defer（F9 全量首帧）。round 1 已 closed。
+- R2 round 2 判官复验进行中（同 lens）。
 
 ## 5. 阻塞/风险
 
