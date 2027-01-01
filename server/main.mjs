@@ -54,9 +54,14 @@ function snapshot() {
 const sseClients = new Set();
 let pushTimer = null;
 const dirtyChannelIds = new Set();
+const removedChannelIds = new Set();
 
 store.onChange = (ids) => {
   for (const id of ids) dirtyChannelIds.add(id);
+  schedulePush();
+};
+store.onRemove = (ids) => {
+  for (const id of ids) removedChannelIds.add(id);
   schedulePush();
 };
 
@@ -79,8 +84,12 @@ function broadcast(event, data) {
 // Steady-state pushes are delta-based: a small meta frame plus only the
 // channels that changed. A full frame is sent only when too many changed.
 function pushDeltas() {
-  if (!sseClients.size) { dirtyChannelIds.clear(); return; }
+  if (!sseClients.size) { dirtyChannelIds.clear(); removedChannelIds.clear(); return; }
   broadcast('meta', metaSnapshot());
+  if (removedChannelIds.size) {
+    broadcast('removed', [...removedChannelIds]);
+    removedChannelIds.clear();
+  }
   if (!dirtyChannelIds.size) return;
   const changed = [];
   for (const id of dirtyChannelIds) {

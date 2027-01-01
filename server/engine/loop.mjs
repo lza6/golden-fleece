@@ -17,7 +17,6 @@ export class Engine {
     this.currentKeyword = null;
     this.lastError = null;
     this.likeQueue = [];
-    this._attached = false;
     this._loopPromise = null;
     this._lastLoginWarn = 0;
     this.account = store.state.account || null;
@@ -191,11 +190,10 @@ export class Engine {
 
   async _round() {
     const { page } = await this.bm.ensure();
-    if (!this._attached) {
-      attachCapture(page, (tw, meta) => this._ingest(tw, meta), this.log);
-      this._attached = true;
-      this.log?.info('capture', '已挂载 GraphQL 响应监听');
-    }
+    // attach to whatever page ensure() returned — a WeakSet inside dedupes per page,
+    // so a replaced (closed/crashed) page gets its listener wired again on the next round
+    const fresh = attachCapture(page, (tw, meta) => this._ingest(tw, meta), this.log);
+    if (fresh) this.log?.info('capture', '已挂载 GraphQL 响应监听');
     countChromeProcesses().then((n) => { this.bm.info.chromeProcesses = n; }).catch(() => {});
 
     const loggedIn = await this._checkLogin(page, true);
@@ -329,10 +327,18 @@ export class Engine {
       this.phase = 'like';
       this.changed();
       const res = await this._doLike(page, cand);
+      if (res === false) {
+        // a failed attempt must not burn the 60–150s pacing window: short cooldown only
+        this.store.state.nextLikeAt = Date.now() + 15000;
+        this.store.setLikeState(cand.channelId, cand.tweetId, 'skipped:failed');
+        this.store.saveSoon();
+        this.log?.warn('like', '点赞失败', { id: cand.tweetId, host: cand.host });
+        this.changed();
+        this.phase = 'idle';
+        continue;
+      }
       this.store.recordLike({ tweetId: cand.tweetId, ok: res, channelId: cand.channelId });
-      if (res === false) this.store.setLikeState(cand.channelId, cand.tweetId, 'skipped:failed');
-      if (res === false) this.log?.warn('like', '点赞失败', { id: cand.tweetId, host: cand.host });
-      else this.log?.info('like', res === 'already' ? '该帖此前已赞' : '已点赞', { id: cand.tweetId, host: cand.host });
+      this.log?.info('like', res === 'already' ? '该帖此前已赞' : '已点赞', { id: cand.tweetId, host: cand.host });
       this.changed();
       this.phase = 'idle';
       return; // next like only after the interval, checked on the next step
@@ -340,15 +346,27 @@ export class Engine {
   }
 
   async _doLike(page, cand) {
+    const url = `https://x.com/i/status/${cand.tweetId}`;
+    const waitActionable = (ms) =>
+      page
+        .waitForSelector('[data-testid="like"], [data-testid="unlike"]', { timeout: ms })
+        .then(() => true)
+        .catch(() => false);
     try {
-      await page.goto(`https://x.com/i/status/${cand.tweetId}`, { waitUntil: 'domcontentloaded', timeout: 45000 });
-      await sleep(rand(3200, 4800));
-      if (await page.$('[data-testid="unlike"]')) return 'already';
-      const btn = await page.$('[data-testid="like"]');
-      if (!btn) {
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+      let ready = await waitActionable(12000);
+      if (!ready) {
+        // slow render or soft-failed load: one reload before giving up
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+        ready = await waitActionable(8000);
+      }
+      if (!ready) {
         this.log?.warn('like', '未找到点赞按钮', { id: cand.tweetId });
         return false;
       }
+      if (await page.$('[data-testid="unlike"]')) return 'already';
+      const btn = await page.$('[data-testid="like"]');
+      if (!btn) return false;
       await btn.click({ timeout: 5000 });
       await page.waitForSelector('[data-testid="unlike"]', { timeout: 8000 });
       return true;

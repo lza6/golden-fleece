@@ -7,12 +7,16 @@ const BLOCKED_HOSTS = new Set([
   'vxtwitter.com', 'mobile.twitter.com',
 ]);
 
-// Query params that only track clicks and never change the page.
+// Query params that only track clicks / display preferences and never change the page.
 const TRACKING_PARAMS = [
   /^utm_/i, /^fbclid$/i, /^gclid$/i, /^yclid$/i, /^msclkid$/i, /^twclid$/i,
   /^ttclid$/i, /^igshid$/i, /^mc_cid$/i, /^mc_eid$/i, /^_hsenc$/i, /^_hsmi$/i,
   /^ref_src$/i, /^ref_url$/i, /^__twitter_impression$/i, /^share_id$/i,
   /^trk$/i, /^mkt_tok$/i, /^ref$/i, /^referrer$/i, /^spm$/i, /^scm$/i,
+  // display/locale/promo-only params seen splitting one page into several cards
+  /^lang$/i, /^hl$/i, /^source$/i, /^is_free$/i, /^pli$/i, /^g1_landing_page$/i,
+  /^usp$/i, /^ouid$/i, /^rtpof$/i, /^sd$/i, /^highlight$/i, /^chat_template$/i,
+  /^promo_campaign$/i, /^cta_tab$/i, /^highlight_plan$/i, /^mweb_fallback$/i, /^cta$/i,
 ];
 
 function unwrapRedirector(u) {
@@ -46,6 +50,10 @@ export function canonicalizeUrl(raw) {
     if (u.protocol === 'http:') u.protocol = 'https:';
     if (u.protocol !== 'https:') return u.toString();
     u.hostname = u.hostname.toLowerCase().replace(/^www\./, '');
+    if (u.hostname === 'github.com') {
+      // GitHub paths are case-insensitive and .git is a clone suffix
+      u.pathname = u.pathname.toLowerCase().replace(/\.git$/, '');
+    }
     if (u.port === '443') u.port = '';
     u.hash = '';
     for (const key of [...u.searchParams.keys()]) {
@@ -87,23 +95,31 @@ export function pathDisplayOf(canonicalUrl) {
 }
 
 // Scores how "deal-like" a tweet is. Deal words weigh 2, interest words 1.
+// A term that is already a deal keyword is not counted again as an interest
+// (e.g. 免费/free/额度 live in both lists), and callers must require at least
+// one deal-word hit — interests alone can never make a tweet a deal.
 export function scoreText(text, cfg) {
   const lower = String(text || '').toLowerCase();
-  const hits = [];
+  const dealSet = new Set((cfg.dealKeywords || []).map((k) => String(k).toLowerCase()));
+  const dealHits = [];
+  const interestHits = [];
   let score = 0;
   for (const kw of cfg.dealKeywords || []) {
-    if (kw && lower.includes(kw.toLowerCase())) {
-      hits.push(kw);
+    if (kw && lower.includes(String(kw).toLowerCase())) {
+      dealHits.push(kw);
       score += 2;
     }
   }
   for (const kw of cfg.interests || []) {
-    if (kw && lower.includes(kw.toLowerCase())) {
-      hits.push(kw);
+    if (!kw) continue;
+    const l = String(kw).toLowerCase();
+    if (dealSet.has(l)) continue; // no double counting
+    if (lower.includes(l)) {
+      interestHits.push(kw);
       score += 1;
     }
   }
-  return { score, hits: [...new Set(hits)] };
+  return { score, hits: [...new Set([...dealHits, ...interestHits])], dealHits };
 }
 
 // External (non-X) links a tweet points to, canonicalized and de-duplicated.

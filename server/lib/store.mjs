@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { clampStr, nowIso, todayStr } from './util.mjs';
-import { channelIdFromCanonical, externalLinks, scoreText } from './deals.mjs';
+import { canonicalizeUrl, channelIdFromCanonical, externalLinks, hostOf, pathDisplayOf, scoreText } from './deals.mjs';
 
 const SEEN_CAP = 30000;
 
@@ -16,6 +16,7 @@ export class Store {
     this.state = { likes: {}, lastLikeAt: 0, nextLikeAt: 0, keywordIdx: 0, rounds: 0, stats: { tweetsScanned: 0, dealsFound: 0, rejected: 0 } };
     this._saveTimer = null;
     this.onChange = null; // (channelIds: string[]) => void — lets the server push deltas
+    this.onRemove = null; // (channelIds: string[]) => void — evicted channels
     fs.mkdirSync(dataDir, { recursive: true });
     this._load();
   }
@@ -23,6 +24,11 @@ export class Store {
   _emit(ids) {
     if (!ids || !ids.length || !this.onChange) return;
     try { this.onChange(ids); } catch { /* listener error */ }
+  }
+
+  _emitRemoved(ids) {
+    if (!ids || !ids.length || !this.onRemove) return;
+    try { this.onRemove(ids); } catch { /* listener error */ }
   }
 
   // Reads a JSON file; missing file = first run (null), unparseable file is
@@ -60,6 +66,43 @@ export class Store {
     if (sn) {
       this.seen = Array.isArray(sn.ids) ? sn.ids : [];
       this.seenSet = new Set(this.seen);
+    }
+    this._migrateLoadedChannels();
+  }
+
+  // Re-canonicalizes stored channels with the current rules and merges any
+  // that now share an id (older data was canonicalized with weaker rules).
+  _migrateLoadedChannels() {
+    let changed = 0;
+    let merged = 0;
+    for (const ch of [...this.channels.values()]) {
+      const before = ch.canonicalUrl || ch.url || '';
+      const canon = canonicalizeUrl(before);
+      const newId = channelIdFromCanonical(canon);
+      if (canon === before && newId === ch.id) continue;
+      this.channels.delete(ch.id);
+      ch.id = newId;
+      ch.canonicalUrl = canon;
+      ch.url = canon;
+      ch.host = hostOf(canon) || ch.host;
+      ch.path = pathDisplayOf(canon);
+      const existing = this.channels.get(newId);
+      if (existing) {
+        for (const s of ch.sources) if (!existing.sources.some((x) => x.tweetId === s.tweetId)) existing.sources.push(s);
+        existing.read = existing.read || ch.read;
+        existing.tags = [...new Set([...(existing.tags || []), ...(ch.tags || [])])];
+        existing.score = Math.max(existing.score || 0, ch.score || 0);
+        if (ch.firstSeenAt && (!existing.firstSeenAt || ch.firstSeenAt < existing.firstSeenAt)) existing.firstSeenAt = ch.firstSeenAt;
+        if (ch.lastSeenAt && (!existing.lastSeenAt || ch.lastSeenAt > existing.lastSeenAt)) existing.lastSeenAt = ch.lastSeenAt;
+        merged++;
+      } else {
+        this.channels.set(newId, ch);
+      }
+      changed++;
+    }
+    if (changed) {
+      this.log?.info('store', '载入时规范化迁移', { migrated: changed, merged });
+      this.saveSoon();
     }
   }
 
@@ -106,8 +149,9 @@ export class Store {
     }
     st.tweetsScanned++;
 
-    const { score, hits } = scoreText(tweet.text, this.cfg);
-    if (score < (this.cfg.dealThreshold ?? 3)) {
+    const { score, hits, dealHits } = scoreText(tweet.text, this.cfg);
+    // must hit at least one real deal word — interests alone never qualify
+    if (dealHits.length === 0 || score < (this.cfg.dealThreshold ?? 3)) {
       st.rejected++;
       this.saveSoon();
       return { status: 'rejected', channels: [], score, hits };
@@ -137,10 +181,12 @@ export class Store {
         seenAt: nowIso(),
       };
       if (ch) {
-        if (!ch.sources.some((s) => s.tweetId === tweet.id)) ch.sources.push(source);
+        const isNewSource = !ch.sources.some((s) => s.tweetId === tweet.id);
+        if (isNewSource) ch.sources.push(source);
         ch.lastSeenAt = nowIso();
         ch.score = Math.max(ch.score, score);
         for (const h of hits) if (!ch.tags.includes(h)) ch.tags.push(h);
+        if (isNewSource) this.log?.info('store', '去重合并', { id, host: ch.host, tweetId: tweet.id, sources: ch.sources.length });
         channels.push(ch);
       } else {
         createdIds.push(id);
@@ -161,6 +207,7 @@ export class Store {
           lastSeenAt: nowIso(),
         };
         this.channels.set(id, ch);
+        this.log?.info('store', '新渠道', { id, host: ch.host, tweetId: tweet.id, score });
         channels.push(ch);
       }
     }
@@ -178,15 +225,18 @@ export class Store {
       .sort((a, b) => new Date(a.lastSeenAt) - new Date(b.lastSeenAt) || new Date(a.firstSeenAt) - new Date(b.firstSeenAt));
     const all = [...this.channels.values()].sort((a, b) => new Date(a.lastSeenAt) - new Date(b.lastSeenAt));
     let archived = 0;
+    const removed = [];
     for (const ch of [...removable, ...all]) {
       if (this.channels.size <= max) break;
       if (!this.channels.has(ch.id)) continue; // already evicted via the first list
       this.channels.delete(ch.id);
+      removed.push(ch.id);
       this._archive(ch);
       archived++;
       this.log?.info('store', 'evicted channel', { id: ch.id, host: ch.host });
     }
     if (archived) this._rotateArchive();
+    this._emitRemoved(removed);
   }
 
   _archive(ch) {

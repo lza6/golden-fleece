@@ -34,7 +34,9 @@ async function main() {
 
   if (!fs.existsSync(path.join(ROOT, 'node_modules', 'playwright-core'))) {
     log('dependencies missing, running npm install...');
-    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+    const nodeDir = path.dirname(process.execPath);
+    const localNpm = path.join(nodeDir, process.platform === 'win32' ? 'npm.cmd' : 'npm');
+    const npm = fs.existsSync(localNpm) ? localNpm : process.platform === 'win32' ? 'npm.cmd' : 'npm';
     const r = spawnSync(npm, ['install', '--omit=dev', '--no-audit', '--no-fund'], { cwd: ROOT, stdio: 'ignore', shell: true, timeout: 600000 });
     log('npm install exit=' + r.status);
     if (!fs.existsSync(path.join(ROOT, 'node_modules', 'playwright-core'))) { log('dependency install failed'); return; }

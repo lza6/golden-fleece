@@ -67,6 +67,9 @@ try {
     }
 
     # 3) hand off to the launcher (deps check + server spawn + open dashboard)
+    # make npm.cmd next to the chosen node resolvable (portable-node installs live outside PATH)
+    $nodeDir = Split-Path $node -Parent
+    if ($nodeDir -and ($env:PATH -notlike "*$nodeDir*")) { $env:PATH = "$nodeDir;$env:PATH" }
     & $node (Join-Path $root 'scripts\launch.mjs')
     Log 'bootstrap done'
 } catch {

@@ -89,6 +89,22 @@ function upsertChannels(list) {
   }
 }
 
+function removeChannels(ids) {
+  if (!Array.isArray(ids) || !ids.length) return;
+  const doomed = new Set(ids);
+  for (const id of ids) {
+    channelIndex.delete(id);
+    knownIds.delete(id);
+    newIds.delete(id);
+  }
+  const kept = state.channels.filter((c) => !doomed.has(c.id));
+  if (kept.length !== state.channels.length) {
+    state.channels = kept; // replaced wholesale → rebuild the id index
+    channelIndex.clear();
+    state.channels.forEach((ch, i) => channelIndex.set(ch.id, i));
+  }
+}
+
 function connect() {
   es = new EventSource('/api/events');
   es.addEventListener('state', (e) => {
@@ -99,6 +115,9 @@ function connect() {
   });
   es.addEventListener('channels', (e) => {
     try { upsertChannels(JSON.parse(e.data)); } catch { /* ignore malformed frame */ }
+  });
+  es.addEventListener('removed', (e) => {
+    try { removeChannels(JSON.parse(e.data)); } catch { /* ignore malformed frame */ }
   });
   es.addEventListener('log', (e) => {
     try {
@@ -299,21 +318,22 @@ function openSettings() {
 }
 
 async function saveSettings() {
+  const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d); // keep 0, only fall back on garbage
   try {
     await post('/api/config', {
       keywords: settings.keywordsText.split('\n').map((s) => s.trim()).filter(Boolean),
       interests: settings.interestsText.split('\n').map((s) => s.trim()).filter(Boolean),
       like: {
         enabled: settings.likeEnabled,
-        minIntervalSec: Number(settings.likeMin) || 60,
-        maxIntervalSec: Number(settings.likeMax) || 150,
-        maxPerDay: Number(settings.likeMaxPerDay) || 150,
+        minIntervalSec: num(settings.likeMin, 60),
+        maxIntervalSec: num(settings.likeMax, 150),
+        maxPerDay: num(settings.likeMaxPerDay, 150),
       },
     });
     toast('设置已保存');
     showSettings.value = false;
-  } catch {
-    toast('保存失败');
+  } catch (e) {
+    toast('保存失败：' + (e.message || '服务未响应'));
   }
 }
 

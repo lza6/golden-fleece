@@ -38,3 +38,10 @@ ts	id	event	commit	hash	note	result
 2027-01-01T06:05:43Z	waived-scripts-launch-mjs	waive	54ee6f6		启动器 spawn 胶水，由 bootstrap 实跑与 e2e.json 验证	waived
 2027-01-01T06:07:23Z	store-contract	amend	54ee6f6	d4c89681ede727f2	was {"property":"同 URL 只建一张卡且重复 ingest 幂等（来源合并去重）；已读跨 reload 不丢；渠道数不超 maxChannels；失败点赞不占额度","covers":"server/lib/util.mjs","command":"node verify/run.mjs","level":"sampled"} evidence: covers = store.mjs + util.mjs (clampStr)	unchecked
 2027-01-01T06:07:23Z	store-contract	run	54ee6f6	d4c89681ede727f2	exit 0, 3 s	holds
+2027-01-01T08:43:30Z	dedupe-invariants	run	b6217d2	a5600cd183883431	exit 0, 5.5 s	holds
+2027-01-01T08:43:36Z	store-contract	run	b6217d2	2c2f86242bbd4c3e	exit 0, 3.6 s	holds
+2027-01-01T08:43:39Z	like-gate-preconditions	run	b6217d2	3c7c5c5da8fcedba	exit 0, 3.8 s	holds
+2027-01-01T08:43:43Z	parser-extraction	run	b6217d2	8428912e237ae290	exit 0, 3.6 s	holds
+2027-01-01T08:46:32Z	dedupe-invariants	sync	b6217d2	a5600cd183883431	F2 去重计分：dealKeywords 权重 2 + 非重叠 interests 权重 1，必须命中 deal 词；F4 新增 17 个展示参数与 github 路径归一	holds
+2027-01-01T08:46:33Z	store-contract	sync	b6217d2	2c2f86242bbd4c3e	F2 ingest 增加 dealHits 门槛；F4 载入迁移合并重规范化渠道；F8 新渠道/去重合并日志；F10 淘汰 _emitRemoved	holds
+2027-01-01T08:46:33Z	like-gate-preconditions	sync	b6217d2	3c7c5c5da8fcedba	F1 capture 每轮重挂 (WeakSet 去重)；F6 失败不占节流窗、_doLike 等待 like/unlike 12s+reload 重试	holds
