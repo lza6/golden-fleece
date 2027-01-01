@@ -2,39 +2,42 @@
 # command: node verify/run.mjs
 # defect: server/engine/loop.mjs:332 word: 'new' becomes 'like'
 # exit: 1
-# digest: 546f326a3ad6ebb6
+# digest: fec8d7e515f8578a
 FAIL  like-gate-preconditions. a planted defect made the check fail at server/engine/loop.mjs:332: word: 'new' becomes 'like' (exit 1)
-✔ invariant: canonicalizeUrl is idempotent on every sample (2.3289ms)
-✔ invariant: channel id is a 12-hex content hash (0.868ms)
-✔ invariant: URL variants of one resource share a single channel id (0.24ms)
-✔ invariant: query-param order never splits a channel (0.1431ms)
-✔ invariant: externalLinks never yields x/twitter/twimg hosts or non-http schemes (0.3582ms)
-✔ postcondition: ingest of a new URL creates exactly one channel; repeat ingest is idempotent (2.7001ms)
-✔ postcondition: read state survives a full store reload; unread state too (16.8816ms)
-✔ invariant: store size never exceeds maxChannels after a burst of deals (10.2023ms)
-✔ postcondition: a failed like never consumes daily quota; a duplicate like counts once (1.9437ms)
-✖ precondition: like allowed only when running, enabled, not liked, under cap, past nextLikeAt (2.1168ms)
-✖ precondition: at most one like candidate per tweet; favorites and non-deals never queue (2.6339ms)
-✔ postcondition: HomeTimeline fixture yields exactly the 4 live tweets (tombstone dropped, wrappers unwrapped) (0.7625ms)
-✔ postcondition: note_tweet full text wins over the truncated legacy text (0.3102ms)
-✔ invariant: quoted / retweeted nested results are never extracted as separate tweets (0.3098ms)
-✔ postcondition: clampStr never splits a surrogate pair and respects the code-point limit (0.2255ms)
-ℹ tests 15
+✔ invariant: canonicalizeUrl is idempotent on every sample (3.9968ms)
+✔ invariant: channel id is a 12-hex content hash (1.6307ms)
+✔ invariant: URL variants of one resource share a single channel id (0.4488ms)
+✔ invariant: query-param order never splits a channel (0.3211ms)
+✔ invariant: externalLinks never yields x/twitter/twimg hosts or non-http schemes (0.5477ms)
+✔ postcondition: ingest of a new URL creates exactly one channel; repeat ingest is idempotent (6.2787ms)
+✔ postcondition: read state survives a full store reload; unread state too (19.6465ms)
+✔ invariant: store size never exceeds maxChannels after a burst of deals (14.4319ms)
+✔ postcondition: a failed like never consumes daily quota; a duplicate like counts once (2.5546ms)
+✔ postcondition: TTL keeps fresh unread channels, archives stale ones; a link dump makes at most 3 cards (4.5964ms)
+✔ invariant: referral params never split a channel; aggregator links rank last in a dump (0.5157ms)
+✖ precondition: like allowed only when running, enabled, not liked, under cap, past nextLikeAt (2.1637ms)
+✖ precondition: at most one like candidate per tweet; favorites and non-deals never queue (2.7133ms)
+✖ precondition: daily cap parks the candidate instead of burning it; already-liked still rolls off (2.0125ms)
+✔ postcondition: HomeTimeline fixture yields exactly the 4 live tweets (tombstone dropped, wrappers unwrapped) (0.8468ms)
+✔ postcondition: note_tweet full text wins over the truncated legacy text (0.3748ms)
+✔ invariant: quoted / retweeted nested results are never extracted as separate tweets (0.2622ms)
+✔ postcondition: clampStr never splits a surrogate pair and respects the code-point limit (0.2066ms)
+ℹ tests 18
 ℹ suites 0
-ℹ pass 13
-ℹ fail 2
+ℹ pass 15
+ℹ fail 3
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 3002.4866
+ℹ duration_ms 3070.8559
 
 ✖ failing tests:
 
-test at verify\properties.test.mjs:157:1
-✖ precondition: like allowed only when running, enabled, not liked, under cap, past nextLikeAt (2.1168ms)
+test at verify\properties.test.mjs:185:1
+✖ precondition: like allowed only when running, enabled, not liked, under cap, past nextLikeAt (2.1637ms)
   TypeError [Error]: Cannot read properties of undefined (reading 'tweetId')
       at Engine._likeGate (file://<project>/server/engine/loop.mjs:359:40)
-      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:161:23)
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:189:23)
       at Test.runInAsyncScope (node:async_hooks:227:14)
       at Test.run (node:internal/test_runner/test:1402:25)
       at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
@@ -42,13 +45,34 @@ test at verify\properties.test.mjs:157:1
       at Test.run (node:internal/test_runner/test:1467:12)
       at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
 
-test at verify\properties.test.mjs:181:1
-✖ precondition: at most one like candidate per tweet; favorites and non-deals never queue (2.6339ms)
+test at verify\properties.test.mjs:209:1
+✖ precondition: at most one like candidate per tweet; favorites and non-deals never queue (2.7133ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
   
   0 !== 1
   
-      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:190:10)
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:218:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at verify\properties.test.mjs:225:1
+✖ precondition: daily cap parks the candidate instead of burning it; already-liked still rolls off (2.0125ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:228:10)
       at Test.runInAsyncScope (node:async_hooks:227:14)
       at Test.run (node:internal/test_runner/test:1402:25)
       at Test.processPendingSubtests (node:internal/test_runner/test:974:18)

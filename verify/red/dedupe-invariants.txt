@@ -1,38 +1,73 @@
 # made by 100x verify mutate
 # command: node verify/run.mjs
-# defect: server/lib/deals.mjs:21 condition: /(^|\.)google\.[a-z.]+$/.test(host) && u.pathname === '/url' becomes false
+# defect: server/lib/deals.mjs:45 condition: links.length <= MAX_LINKS_PER_TWEET becomes true
 # exit: 1
-# digest: 1d3d5b43c1da1374
-FAIL  dedupe-invariants. a planted defect made the check fail at server/lib/deals.mjs:21: condition: /(^|\.)google\.[a-z.]+$/.test(host) && u.pathname === '/url' becomes false (exit 1)
-✔ invariant: canonicalizeUrl is idempotent on every sample (1.7537ms)
-✔ invariant: channel id is a 12-hex content hash (0.9042ms)
-✖ invariant: URL variants of one resource share a single channel id (1.1185ms)
-✔ invariant: query-param order never splits a channel (0.2531ms)
-✔ invariant: externalLinks never yields x/twitter/twimg hosts or non-http schemes (0.3048ms)
-✔ postcondition: ingest of a new URL creates exactly one channel; repeat ingest is idempotent (2.9531ms)
-✔ postcondition: read state survives a full store reload; unread state too (10.7191ms)
-✔ invariant: store size never exceeds maxChannels after a burst of deals (5.3141ms)
-✔ postcondition: a failed like never consumes daily quota; a duplicate like counts once (0.9969ms)
-✔ precondition: like allowed only when running, enabled, not liked, under cap, past nextLikeAt (1.2266ms)
-✔ precondition: at most one like candidate per tweet; favorites and non-deals never queue (0.8567ms)
-ℹ tests 11
+# digest: 7bbf16944486b9f5
+FAIL  dedupe-invariants. a planted defect made the check fail at server/lib/deals.mjs:45: condition: links.length <= MAX_LINKS_PER_TWEET becomes true (exit 1)
+✔ invariant: canonicalizeUrl is idempotent on every sample (4.0543ms)
+✔ invariant: channel id is a 12-hex content hash (1.8701ms)
+✔ invariant: URL variants of one resource share a single channel id (0.5279ms)
+✔ invariant: query-param order never splits a channel (0.3216ms)
+✔ invariant: externalLinks never yields x/twitter/twimg hosts or non-http schemes (0.5667ms)
+✔ postcondition: ingest of a new URL creates exactly one channel; repeat ingest is idempotent (6.3442ms)
+✔ postcondition: read state survives a full store reload; unread state too (29.5633ms)
+✔ invariant: store size never exceeds maxChannels after a burst of deals (31.3027ms)
+✔ postcondition: a failed like never consumes daily quota; a duplicate like counts once (2.8214ms)
+✖ postcondition: TTL keeps fresh unread channels, archives stale ones; a link dump makes at most 3 cards (6.0649ms)
+✖ invariant: referral params never split a channel; aggregator links rank last in a dump (1.6329ms)
+✔ precondition: like allowed only when running, enabled, not liked, under cap, past nextLikeAt (3.4414ms)
+✔ precondition: at most one like candidate per tweet; favorites and non-deals never queue (4.675ms)
+✔ precondition: daily cap parks the candidate instead of burning it; already-liked still rolls off (5.8838ms)
+✔ postcondition: HomeTimeline fixture yields exactly the 4 live tweets (tombstone dropped, wrappers unwrapped) (1.4515ms)
+✔ postcondition: note_tweet full text wins over the truncated legacy text (0.4516ms)
+✔ invariant: quoted / retweeted nested results are never extracted as separate tweets (0.322ms)
+✔ postcondition: clampStr never splits a surrogate pair and respects the code-point limit (0.2178ms)
+ℹ tests 18
 ℹ suites 0
-ℹ pass 10
-ℹ fail 1
+ℹ pass 16
+ℹ fail 2
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 2870.5374
+ℹ duration_ms 3236.8261
 
 ✖ failing tests:
 
-test at verify\properties.test.mjs:43:1
-✖ invariant: URL variants of one resource share a single channel id (1.1185ms)
-  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+test at verify\properties.test.mjs:146:1
+✖ postcondition: TTL keeps fresh unread channels, archives stale ones; a link dump makes at most 3 cards (6.0649ms)
+  AssertionError [ERR_ASSERTION]: link dump capped at 3 channels
   
-  2 !== 1
+  5 !== 3
   
-      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:51:10)
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:159:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 5,
+    expected: 3,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at verify\properties.test.mjs:164:1
+✖ invariant: referral params never split a channel; aggregator links rank last in a dump (1.6329ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   't.me',
+      'a.example.com',
+      'b.example.com',
+      'c.example.com',
+  +   'd.example.com'
+    ]
+  
+      at TestContext.<anonymous> (file://<project>/verify/properties.test.mjs:171:10)
       at Test.runInAsyncScope (node:async_hooks:227:14)
       at Test.run (node:internal/test_runner/test:1402:25)
       at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
@@ -41,8 +76,8 @@ test at verify\properties.test.mjs:43:1
       at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
     generatedMessage: true,
     code: 'ERR_ASSERTION',
-    actual: 2,
-    expected: 1,
-    operator: 'strictEqual',
+    actual: [ 't.me', 'a.example.com', 'b.example.com', 'c.example.com', 'd.example.com' ],
+    expected: [ 'a.example.com', 'b.example.com', 'c.example.com' ],
+    operator: 'deepStrictEqual',
     diff: 'simple'
   }

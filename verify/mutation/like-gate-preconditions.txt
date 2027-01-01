@@ -2,10 +2,10 @@ $ node verify/run.mjs
 mutate like-gate-preconditions
 files server/engine/loop.mjs
 planted 30 of 785 possible edits (sampled, seed 1, at most 30).
-killed    3. The check failed on a planted defect.
-survived  27. The check passed with the defect in place.
+killed    4. The check failed on a planted defect.
+survived  26. The check passed with the defect in place.
 invalid   0. The edit left code that does not parse, so it was not run.
-score     3 of 30 caught of the defects that ran, 10%.
+score     4 of 30 caught of the defects that ran, 13.3%.
 
 survivors. Each is a defect the check did not notice.
   server/engine/loop.mjs:45  operand: delete || !src
@@ -30,7 +30,6 @@ survivors. Each is a defect the check did not notice.
   server/engine/loop.mjs:296  word: 'search' becomes 'engine'
   server/engine/loop.mjs:302  word: 'needLogin' becomes 'like'
   server/engine/loop.mjs:305  number: 2000 becomes 2001
-  server/engine/loop.mjs:374  condition: gate === 'wait' || gate === 'daily-cap' becomes true
   server/engine/loop.mjs:400  word: 'idle' becomes 'like'
   server/engine/loop.mjs:419  word: 'domcontentloaded' becomes 'needLogin'
   server/engine/loop.mjs:434  number: 8000 becomes 8001
@@ -69,7 +68,7 @@ every defect
   killed    server/engine/loop.mjs:332  word: 'new' becomes 'like'. exit 1
   killed    server/engine/loop.mjs:356  word: 'disabled' becomes 'engine'. exit 1
   killed    server/engine/loop.mjs:364  word: 'ok' becomes 'needLogin'. exit 1
-  survived  server/engine/loop.mjs:374  condition: gate === 'wait' || gate === 'daily-cap' becomes true
+  killed    server/engine/loop.mjs:374  condition: gate === 'wait' || gate === 'daily-cap' becomes true. exit 1
   survived  server/engine/loop.mjs:400  word: 'idle' becomes 'like'
   survived  server/engine/loop.mjs:419  word: 'domcontentloaded' becomes 'needLogin'
   survived  server/engine/loop.mjs:434  number: 8000 becomes 8001

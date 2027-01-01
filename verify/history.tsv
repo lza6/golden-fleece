@@ -70,3 +70,6 @@ ts	id	event	commit	hash	note	result
 2027-01-01T10:56:07Z	store-contract	run	d0c1a05	9943bdee4acc55da	exit 0, 3.9 s	holds
 2027-01-01T10:56:11Z	like-gate-preconditions	run	d0c1a05	c948b9d0d458f61f	exit 0, 3.5 s	holds
 2027-01-01T10:56:14Z	parser-extraction	run	d0c1a05	8428912e237ae290	exit 0, 3.4 s	holds
+2027-01-01T10:59:02Z	like-gate-preconditions	mutate	1401804	c948b9d0d458f61f	killed 4, survived 26, invalid 0. 30 planted of 785 possible, seed 1. Report in verify/mutation/like-gate-preconditions.txt	killed 4 of 30
+2027-01-01T10:59:35Z	store-contract	mutate	1401804	9943bdee4acc55da	killed 6, survived 24, invalid 0. 30 planted of 393 possible, seed 1. Report in verify/mutation/store-contract.txt	killed 6 of 30
+2027-01-01T11:00:10Z	dedupe-invariants	mutate	1401804	3e89e91366dd43fa	killed 7, survived 23, invalid 0. 30 planted of 157 possible, seed 1. Report in verify/mutation/dedupe-invariants.txt	killed 7 of 30
