@@ -260,7 +260,10 @@ export class Engine {
   // ---- round ------------------------------------------------------------------
 
   async _round() {
-    const { page } = await this.bm.ensure();
+    let { page } = await this.bm.ensure();
+    // long-lived pages drift (renderer memory, SPA state): recycle by age, then re-wire below
+    const recycled = await this.bm.recycleIfOld?.(this.cfg.pageMaxAgeMs ?? 6 * 60 * 60 * 1000);
+    if (recycled) page = recycled;
     // attach to whatever page ensure() returned — a WeakSet inside dedupes per page,
     // so a replaced (closed/crashed) page gets its listener wired again on the next round
     const fresh = attachCapture(page, (tw, meta) => this._ingest(tw, meta), this.log);
@@ -409,6 +412,17 @@ export class Engine {
       this.phase = 'like';
       this.changed();
       const res = await this._doLike(page, cand);
+      if (res === 'rate-limited') {
+        // risk control signal: back the whole like pipeline off, keep the candidate queued un-burned
+        const backoffMs = like.rateLimitBackoffMs ?? 2 * 60 * 60 * 1000;
+        this.store.state.nextLikeAt = Date.now() + backoffMs;
+        this.likeQueue.push(cand);
+        this.log?.warn('like', '疑似风控信号，点赞长退避', { id: cand.tweetId, backoffMin: Math.round(backoffMs / 60000) });
+        this.store.saveSoon();
+        this.changed();
+        this.phase = 'idle';
+        return;
+      }
       if (res === false) {
         // a failed attempt must not burn the 60–150s pacing window: short cooldown only
         this.store.state.nextLikeAt = Date.now() + 15000;
@@ -437,6 +451,9 @@ export class Engine {
 
   async _doLike(page, cand) {
     const url = `https://x.com/i/status/${cand.tweetId}`;
+    let saw429 = false;
+    const onResponse = (res) => { try { if (res.status() === 429) saw429 = true; } catch { /* ignore */ } };
+    page.on?.('response', onResponse);
     const waitActionable = (ms) =>
       page
         .waitForSelector('[data-testid="like"], [data-testid="unlike"]', { timeout: ms })
@@ -450,6 +467,11 @@ export class Engine {
         await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
         ready = await waitActionable(8000);
       }
+      // a 429 or a challenge wall means pushing further only deepens the risk control
+      if (saw429 || (!ready && (await this._riskWall(page)))) {
+        this.log?.warn('like', '点赞遇风控信号', { id: cand.tweetId, http429: saw429 });
+        return 'rate-limited';
+      }
       if (!ready) {
         this.log?.warn('like', '未找到点赞按钮', { id: cand.tweetId });
         return false;
@@ -461,7 +483,27 @@ export class Engine {
       await page.waitForSelector('[data-testid="unlike"]', { timeout: 8000 });
       return true;
     } catch (e) {
+      if (saw429) return 'rate-limited';
       this.log?.warn('like', '点赞动作异常', { id: cand.tweetId, err: String(e?.message || e).slice(0, 140) });
+      return false;
+    } finally {
+      page.off?.('response', onResponse);
+    }
+  }
+
+  // verification wall in the DOM: account/access challenge or an Arkose iframe
+  async _riskWall(page) {
+    try {
+      const r = await withTimeout(
+        page.evaluate(() => ({
+          challenge: location.pathname.includes('/account/access'),
+          arkose: !!document.querySelector('iframe[src*="arkose"], iframe#arkose-iframe, iframe[title*="challenge" i]'),
+        })),
+        15000,
+        'risk probe'
+      );
+      return !!(r && (r.challenge || r.arkose));
+    } catch {
       return false;
     }
   }

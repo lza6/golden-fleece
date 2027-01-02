@@ -71,6 +71,7 @@ export class BrowserManager {
     this.page = null;
     this.browser = null;
     this.mode = null;
+    this.pageSince = 0;
     this.info = { mode: null, chromePath: null, chromeProcesses: null, attachedPort: null };
   }
 
@@ -86,10 +87,13 @@ export class BrowserManager {
       if (!this.page || this.page.isClosed()) {
         try {
           this.page = this.context.pages()[0] || (await this.context.newPage());
+          this.pageSince = Date.now();
+          this._watchPage(this.page, this.mode);
         } catch {
           this.context = null;
           this.page = null;
           this.mode = null;
+          this.pageSince = 0;
         }
       }
       if (this.context && this.page) return { context: this.context, page: this.page, mode: this.mode };
@@ -107,6 +111,9 @@ export class BrowserManager {
         this.context = ctx;
         this.page = page;
         this.mode = 'attached';
+        this.pageSince = Date.now();
+        this._watchContext(ctx, browser, 'attached');
+        this._watchPage(page, 'attached');
         this.info = { ...this.info, mode: 'attached', attachedPort: port, browser: v.browser };
         this.log?.info('browser', 'attached to existing CDP endpoint', { port, browser: v.browser });
         return { context: ctx, page, mode: this.mode };
@@ -127,6 +134,9 @@ export class BrowserManager {
     });
     this.page = this.context.pages()[0] || (await this.context.newPage());
     this.mode = 'managed';
+    this.pageSince = Date.now();
+    this._watchContext(this.context, null, 'managed');
+    this._watchPage(this.page, 'managed');
     this.info = { mode: 'managed', chromePath, chromeProcesses: this.info.chromeProcesses, attachedPort: null };
     this.log?.info('browser', 'launched managed chrome profile', { chrome: chromePath });
     return { context: this.context, page: this.page, mode: this.mode };
@@ -148,6 +158,73 @@ export class BrowserManager {
     }
   }
 
+  // a crashed page or a lost Chrome must not stay referenced: ensure() then rebuilds cleanly
+  _watchPage(page, mode) {
+    page?.on?.('crash', () => {
+      if (this.page !== page) return;
+      this.log?.warn('browser', 'page crashed', { mode });
+      this.page = null;
+      page.close?.().catch?.(() => {});
+    });
+  }
+
+  _watchContext(context, browser, mode) {
+    const drop = (why) => {
+      let dropped = false;
+      if (this.context === context) {
+        this.context = null;
+        this.page = null;
+        this.mode = null;
+        this.pageSince = 0;
+        dropped = true;
+      }
+      if (browser && this.browser === browser) {
+        this.browser = null;
+        dropped = true;
+      }
+      // close() clears the refs first, so its own close/disconnect events stay silent
+      if (dropped) this.log?.warn('browser', why, { mode });
+    };
+    context?.on?.('close', () => drop('browser context closed'));
+    browser?.on?.('disconnected', () => drop('browser disconnected'));
+  }
+
+  // long-lived pages drift (renderer memory, SPA state): recycle them by age
+  async recycleIfOld(maxAgeMs) {
+    if (!this.context || !this.page || !this.pageSince) return null;
+    if (Date.now() - this.pageSince < maxAgeMs) return null;
+    return this.recyclePage();
+  }
+
+  async recyclePage() {
+    const context = this.context;
+    if (!context) return null;
+    try {
+      if (this.mode === 'managed') {
+        const old = this.page;
+        const fresh = await context.newPage();
+        this.page = fresh;
+        this.pageSince = Date.now();
+        this._watchPage(fresh, 'managed');
+        await old?.close?.().catch?.(() => {});
+        this.log?.info('browser', 'page recycled', { mode: 'managed' });
+        return fresh;
+      }
+      // attached: the tab belongs to the user's own Chrome — reload it, never replace it
+      this.pageSince = Date.now();
+      if (this.page) await this.page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => {});
+      this.log?.info('browser', 'page recycled', { mode: 'attached' });
+      return this.page;
+    } catch (e) {
+      this.log?.warn('browser', 'page recycle failed — dropping refs', { err: String(e?.message || e).slice(0, 140) });
+      this.context = null;
+      this.page = null;
+      this.mode = null;
+      this.pageSince = 0;
+      return null;
+    }
+  }
+
   async close() {
     // refs must be gone even if the underlying close hangs — ensure() then starts clean
     const { context, browser, mode } = this;
@@ -155,6 +232,7 @@ export class BrowserManager {
     this.page = null;
     this.browser = null;
     this.mode = null;
+    this.pageSince = 0;
     try {
       if (mode === 'managed') await context?.close();
       else if (browser) await browser.close(); // CDP connection: disconnects, never kills the user's Chrome

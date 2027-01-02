@@ -308,3 +308,50 @@ test('_checkLogin: a failed page probe throws (engine fault); a real logged-out 
   assert.equal(await engine._checkLogin(inPage, false), true);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('_doLike: a 429 during the like flow becomes a rate-limit signal', async () => {
+  const { dir, engine } = makeEngine();
+  let handler = null;
+  const page = {
+    on: (ev, fn) => { if (ev === 'response') handler = fn; },
+    off: (ev) => { if (ev === 'response') handler = null; },
+    goto: async () => { handler?.({ status: () => 429 }); },
+    reload: async () => {},
+    waitForSelector: async () => { throw new Error('timeout'); },
+    evaluate: async () => ({ challenge: false, arkose: false }),
+  };
+  assert.equal(await engine._doLike(page, { tweetId: '429' }), 'rate-limited');
+  assert.equal(handler, null, 'the response listener is detached afterwards');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('_doLike: a challenge wall without a like button is a rate-limit signal', async () => {
+  const { dir, engine } = makeEngine();
+  const page = {
+    goto: async () => {},
+    reload: async () => {},
+    waitForSelector: async () => { throw new Error('timeout'); },
+    evaluate: async () => ({ challenge: true, arkose: false }),
+  };
+  assert.equal(await engine._doLike(page, { tweetId: 'chal' }), 'rate-limited');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('_likeStep: rate-limited keeps the candidate queued and backs the pipeline off', async () => {
+  const { dir, engine, store } = makeEngine({ maxPerDay: 150, rateLimitBackoffMs: 3600000 });
+  engine.running = true;
+  engine._ingest([tw('31', 'https://rl.example.com/x')], { op: 'HomeTimeline' });
+  engine._doLike = async () => 'rate-limited';
+  const before = Date.now();
+  await engine._likeStep(null);
+  assert.equal(engine.likeQueue.length, 1, 'candidate stays queued');
+  assert.equal(engine.likeQueue[0].attempts, undefined, 'risk backoff must not burn a retry');
+  assert.equal([...store.channels.values()][0].likeState, 'pending');
+  assert.ok(store.state.nextLikeAt >= before + 3600000 - 1000, 'nextLikeAt pushed out by the backoff');
+  assert.equal(engine._likeGate(engine.likeQueue[0]), 'wait');
+  store.state.nextLikeAt = 0;
+  engine._doLike = async () => true;
+  await engine._likeStep(null);
+  assert.equal([...store.channels.values()][0].likeState, 'liked');
+  fs.rmSync(dir, { recursive: true, force: true });
+});

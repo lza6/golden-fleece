@@ -27,9 +27,10 @@ export const DEFAULT_CONFIG = {
   // without a strong deal word, weak words + interests must add up to this
   weakDealMinScore: 5,
   dealThreshold: 3,
-  like: { enabled: true, minIntervalSec: 60, maxIntervalSec: 150, maxPerDay: 150, quietHours: [0, 7] },
+  like: { enabled: true, minIntervalSec: 60, maxIntervalSec: 150, maxPerDay: 150, quietHours: [0, 7], rateLimitBackoffMs: 2 * 60 * 60 * 1000 },
   maxChannels: 20000,
   retentionDays: 2,
+  pageMaxAgeMs: 6 * 60 * 60 * 1000,
   logKeepDays: 7,
   cdpPorts: [9222, 9223, 9333, 9444],
 };
