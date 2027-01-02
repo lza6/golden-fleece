@@ -240,8 +240,9 @@ test('_loop: three consecutive round failures reset the browser connection', asy
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('_loop: needLogin sets the phase and keeps polling without blaming the browser', async () => {
+test('_loop: needLogin sets the phase, keeps polling, and a clean round clears a stale error', async () => {
   const { dir, engine } = makeEngine();
+  engine.lastError = 'boom from an earlier round';
   let calls = 0;
   engine._round = async () => {
     calls++;
@@ -253,6 +254,7 @@ test('_loop: needLogin sets the phase and keeps polling without blaming the brow
   await engine._loop();
   assert.equal(calls, 2);
   assert.equal(engine.phase, 'needLogin');
+  assert.equal(engine.lastError, null);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

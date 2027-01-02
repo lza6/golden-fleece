@@ -13,12 +13,12 @@ onMounted(async () => {
 onBeforeUnmount(() => { if (cleanup) cleanup(); });
 
 const features = [
-  { icon: '🛰️', title: '推荐流 7×24 扫描', text: '用你本机登录态刷「为你推荐」，被动截获 X 自己的 GraphQL 响应，原文、链接、作者、时间一次拿全。' },
-  { icon: '🔎', title: '关键词轮搜裂变', text: 'VPS、DeepSeek、免费 API……看板里随手改关键词清单，引擎带着你的登录态轮流搜最新/热门帖。' },
-  { icon: '🧮', title: '规范化去重', text: 'URL 规范化（utm 参数、www、尾斜杠、跳转包装）后哈希为主键：同一渠道永远只有一张卡，多帖来源合并展示。' },
-  { icon: '❤️', title: '节制点赞养算法', text: '只给「新渠道 + 命中羊毛」的帖子点赞，60–150 秒随机间隔、每日上限 150，给推荐算法喂信号又不像机器人。' },
-  { icon: '📋', title: '一键复制 · 已读变色', text: '打开官网 / 复制链接 / 复制摘要，一条龙；看过的卡片自动变暗加「已看」徽标，未读永远排在前面。' },
-  { icon: '🔒', title: '全程本机', text: '127.0.0.1 本地看板、无遥测无上报；登录态只存在本机专用 Chrome 配置里，程序不保存你的密码。' },
+  { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="12" x2="19" y2="5"/></svg>', title: '推荐流 7×24 扫描', text: '用你本机登录态刷「为你推荐」，被动截获 X 自己的 GraphQL 响应，原文、链接、作者、时间一次拿全。' },
+  { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>', title: '关键词轮搜裂变', text: 'VPS、DeepSeek、免费 API……看板里随手改关键词清单，引擎带着你的登录态轮流搜最新/热门帖。' },
+  { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>', title: '规范化去重', text: 'URL 规范化（utm 参数、www、尾斜杠、跳转包装）后哈希为主键：同一渠道永远只有一张卡，多帖来源合并展示。' },
+  { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>', title: '节制点赞养算法', text: '只给「新渠道 + 命中羊毛」的帖子点赞，60–150 秒随机间隔、每日上限 150、夜间 00–07 点静默，给推荐算法喂信号又不像机器人。' },
+  { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>', title: '一键复制 · 已读变色', text: '打开官网 / 复制链接 / 复制摘要，一条龙；看过的卡片留在原位变暗并加「已看」徽标，列表不跳位。' },
+  { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>', title: '全程本机', text: '127.0.0.1 本地看板、无遥测无上报；登录态只存在本机专用 Chrome 配置里，程序不保存你的密码。' },
 ];
 
 const steps = [
@@ -101,7 +101,7 @@ function scrollTo(id) {
       <p class="section-sub">「为你推荐」里藏着免费 AI 额度、学生计划、云服务试用和一堆冷门羊毛——金羊毛把它们变成一张可以逐个勾销的清单。</p>
       <div class="grid">
         <div v-for="f in features" :key="f.title" class="card">
-          <div class="card-icon">{{ f.icon }}</div>
+          <div class="card-icon" aria-hidden="true" v-html="f.icon"></div>
           <h3>{{ f.title }}</h3>
           <p>{{ f.text }}</p>
         </div>
@@ -158,12 +158,13 @@ function scrollTo(id) {
   --border: #26282f;
   --text: #eceae6;
   --muted: #9b968c;
-  --faint: #6e6a62;
+  --faint: #928e85;
   --gold: #f2b62d;
   --gold-strong: #ffcb4f;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 16px/1.7 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
@@ -184,8 +185,9 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .nav-gh { color: var(--gold-strong) !important; font-weight: 600; }
 
 .hero { position: relative; overflow: hidden; min-height: 78vh; display: flex; align-items: center; }
+.hero::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(11, 12, 14, 0.95) 0%, rgba(11, 12, 14, 0.85) 46%, rgba(11, 12, 14, 0.12) 100%); }
 .hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.hero-inner { position: relative; max-width: 1080px; margin: 0 auto; padding: 90px 20px 80px; width: 100%; }
+.hero-inner { position: relative; z-index: 2; max-width: 1080px; margin: 0 auto; padding: 90px 20px 80px; width: 100%; }
 .hero-badge { display: inline-block; padding: 4px 14px; border: 1px solid rgba(242, 182, 45, 0.4); border-radius: 999px; color: var(--gold-strong); font-size: 12.5px; letter-spacing: 0.5px; background: rgba(242, 182, 45, 0.08); margin-bottom: 22px; }
 .hero h1 { font-size: clamp(40px, 6.5vw, 68px); line-height: 1.12; margin: 0 0 20px; letter-spacing: 1px; }
 .hero h1 .gold { color: var(--gold-strong); }
@@ -196,7 +198,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .btn-gold:hover { background: var(--gold-strong); transform: translateY(-1px); }
 .btn-ghost { border: 1px solid var(--border); color: var(--text); background: rgba(21, 22, 26, 0.7); }
 .btn-ghost:hover { border-color: var(--gold); color: var(--gold-strong); }
-.hero-points { display: flex; gap: 20px; flex-wrap: wrap; color: var(--faint); font-size: 13px; }
+.hero-points { display: flex; gap: 20px; flex-wrap: wrap; color: var(--muted); font-size: 13.5px; }
 .hero-points span::before { content: "✦ "; color: var(--gold); }
 
 .section { max-width: 1080px; margin: 0 auto; padding: 64px 20px 8px; }
@@ -206,7 +208,8 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px 20px 16px; transition: border-color 0.15s, transform 0.15s; }
 .card:hover { border-color: rgba(242, 182, 45, 0.5); transform: translateY(-2px); }
-.card-icon { font-size: 22px; margin-bottom: 10px; }
+.card-icon { margin-bottom: 10px; color: var(--gold-strong); display: flex; }
+.card-icon svg { width: 22px; height: 22px; }
 .card h3 { margin: 0 0 8px; font-size: 16.5px; }
 .card p { margin: 0; color: var(--muted); font-size: 14px; }
 

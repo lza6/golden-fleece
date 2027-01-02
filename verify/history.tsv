@@ -85,3 +85,8 @@ ts	id	event	commit	hash	note	result
 2027-01-01T14:31:32Z	parser-extraction	run	1991e2f	8428912e237ae290	exit 0, 3.1 s	holds
 2027-01-01T14:31:36Z	dedupe-invariants	sync	1991e2f	ee22d6509be3dfb0	读 deals.mjs 改动：MAX_LINKS_PER_TWEET 3→1（一帖一卡）；pickTweetLinks 仍优先非聚合 host；推荐参数归一未变。verify run 18/18 通过	holds
 2027-01-01T14:31:36Z	store-contract	sync	1991e2f	947d3846dcf3b67f	读 store.mjs 改动：ingestTweet 一帖一卡 + altLinks（其余链接 canonical 至多 5 挂卡）；mergeAltLinks 合并；_trimTweetFanout 收敛到 1 并把被删卡 url 折入 altLinks（真机 dropped 900）。verify run 18/18 通过	holds
+2027-01-01T19:08:53Z	dedupe-invariants	run	bea39bf	ee22d6509be3dfb0	exit 0, 3.2 s	holds
+2027-01-01T19:08:56Z	store-contract	run	bea39bf	947d3846dcf3b67f	exit 0, 3.2 s	holds
+2027-01-01T19:09:00Z	like-gate-preconditions	run	bea39bf	e711e89f3ab1858a	exit 0, 3.2 s	holds
+2027-01-01T19:09:03Z	parser-extraction	run	bea39bf	8428912e237ae290	exit 0, 3.4 s	holds
+2027-01-01T19:09:06Z	like-gate-preconditions	sync	bea39bf	e711e89f3ab1858a	读 loop.mjs 改动：_loop 成功一轮后清除 lastError 并 changed()（陈旧错误横幅不再常驻）；needLogin 测试加 lastError 清除断言。verify run 18/18 通过	holds

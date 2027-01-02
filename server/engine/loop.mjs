@@ -89,6 +89,10 @@ export class Engine {
       try {
         const r = await this._roundGuarded();
         this._failCount = 0;
+        if (this.lastError) {
+          this.lastError = null; // a clean round clears the stale error banner
+          this.changed();
+        }
         if (r === 'needLogin') {
           this.phase = 'needLogin';
           this.changed();

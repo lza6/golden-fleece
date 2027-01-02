@@ -27,6 +27,8 @@ const connected = ref(true);
 const confirmShutdown = ref(false);
 const confirmLogout = ref(false);
 const drawerClose = ref(null);
+const avatarFailed = ref(false);
+const clampedIds = reactive(new Set());
 let confirmShutdownTimer = null;
 let confirmLogoutTimer = null;
 let lastFocusEl = null;
@@ -197,6 +199,40 @@ const channels = computed(() => {
 const visibleChannels = computed(() => channels.value.slice(0, visibleLimit.value));
 watch([tab, query, activeTag], () => { visibleLimit.value = PAGE; });
 
+// 「展开全文」 only on cards whose summary is really clamped (measured, not guessed by length)
+async function refreshClamped() {
+  await nextTick();
+  for (const el of document.querySelectorAll('.card .summary')) {
+    const id = el.closest('[data-id]')?.getAttribute('data-id');
+    if (!id || expandedIds.has(id)) continue;
+    if (el.scrollHeight > el.clientHeight + 1) clampedIds.add(id);
+    else clampedIds.delete(id);
+  }
+}
+watch(visibleChannels, refreshClamped);
+
+const drawerOpen = computed(() => showAccount.value || showSettings.value || showLogs.value || showArchive.value);
+watch(showLogs, async (v) => {
+  if (!v) return;
+  await nextTick();
+  if (logBox.value) logBox.value.scrollTop = logBox.value.scrollHeight; // open at the newest line
+});
+let avatarTimer = null;
+watch(
+  () => state.account?.avatar,
+  (url) => {
+    avatarFailed.value = false;
+    clearTimeout(avatarTimer);
+    if (!url) return;
+    // X's image CDN can hang without erroring — fall back to the initial after 6s
+    avatarTimer = setTimeout(() => {
+      const img = document.querySelector('.account-chip img.account-avatar');
+      if (!img || !img.complete || img.naturalWidth === 0) avatarFailed.value = true;
+    }, 6000);
+  },
+  { immediate: true }
+);
+
 const allTags = computed(() => {
   const m = new Map();
   for (const c of state.channels) for (const t of c.tags || []) m.set(t, (m.get(t) || 0) + 1);
@@ -219,9 +255,10 @@ async function post(url, body) {
 
 async function control(action) {
   try {
-    await post('/api/control', { action });
+    const j = await post('/api/control', { action });
     if (action === 'start') toast('已开始采集');
     if (action === 'stop') toast('已停止采集');
+    if (action === 'export' && j.file) toast('已导出：' + j.file);
   } catch (e) {
     toast('操作失败：' + (e.message || '服务未响应'));
   }
@@ -375,8 +412,13 @@ function clearFilters() {
   tab.value = 'all';
 }
 
-function altHost(u) {
-  try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; }
+function altLabel(u) {
+  // host + short path, so several links on one host stay tellable apart
+  try {
+    const x = new URL(u);
+    const s = x.hostname.replace(/^www\./, '') + (x.pathname === '/' ? '' : x.pathname) + (x.search || '');
+    return s.length > 34 ? s.slice(0, 31) + '…' : s;
+  } catch { return u; }
 }
 
 function confirmShutdownClick() {
@@ -433,7 +475,7 @@ watch(
 </script>
 
 <template>
-  <header class="topbar">
+  <header class="topbar" :inert="drawerOpen || undefined">
     <div class="topbar-inner">
       <a class="brand" href="/" aria-label="金羊毛">
         <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
@@ -460,8 +502,8 @@ watch(
 
       <span class="topbar-spacer"></span>
 
-      <button class="account-chip" :title="state.account ? `${state.account.name} ${state.account.handle} — 账号管理` : '账号管理'" @click="showAccount = true">
-        <img v-if="state.account?.avatar" class="account-avatar" :src="state.account.avatar" alt="" referrerpolicy="no-referrer" />
+      <button class="account-chip" aria-label="账号管理" :title="state.account ? `${state.account.name} ${state.account.handle} — 账号管理` : '账号管理'" @click="showAccount = true">
+        <img v-if="state.account?.avatar && !avatarFailed" class="account-avatar" :src="state.account.avatar" alt="" referrerpolicy="no-referrer" @error="avatarFailed = true" />
         <span v-else class="account-avatar account-avatar-fallback">{{ (state.account?.name || '?')[0] }}</span>
         <span class="account-chip-text">
           <span class="account-chip-name">{{ state.account?.name || '未登录' }}</span>
@@ -500,13 +542,14 @@ watch(
     </div>
   </header>
 
-  <main>
+  <main :inert="drawerOpen || undefined">
+    <h1 class="sr-only">金羊毛 GoldenFleece — X 羊毛雷达看板</h1>
     <div class="statsbar">
       <span class="stat-chip gold">今日点赞 <b>{{ state.stats.likesToday ?? 0 }}</b>/{{ state.config.like?.maxPerDay ?? 150 }}</span>
       <span class="stat-chip">已扫推文 <b>{{ state.stats.tweetsScanned ?? 0 }}</b></span>
       <span class="stat-chip">渠道 <b>{{ state.stats.channels ?? 0 }}</b></span>
       <span class="stat-chip">未读 <b>{{ unreadCount }}</b></span>
-      <span v-if="state.engine.likeQueue" class="stat-chip">待赞队列 <b>{{ state.engine.likeQueue }}</b></span>
+      <span v-if="state.engine.likeQueue" class="stat-chip" title="已入点赞队列、等待节流窗口的候选数">待点赞 <b>{{ state.engine.likeQueue }}</b></span>
     </div>
 
     <div v-if="state.engine.needLogin" class="banner">
@@ -514,7 +557,7 @@ watch(
       <button class="btn btn-gold" @click="control('show')">打开登录窗口</button>
     </div>
     <div v-else-if="state.engine.lastError" class="banner">
-      <span class="grow">最近一次出错：{{ state.engine.lastError }}</span>
+      <span class="grow" :title="state.engine.lastError">最近一轮抓取出错，约 15 秒后自动重试（详情见日志抽屉）。</span>
       <button class="btn btn-ghost" @click="control('start')">重试</button>
     </div>
     <div v-if="!connected" class="banner" role="status">
@@ -522,10 +565,10 @@ watch(
     </div>
 
     <div class="filters">
-      <div class="tabs" role="tablist">
-        <button class="tab" :class="{ active: tab === 'all' }" @click="tab = 'all'">全部<span class="cnt">{{ state.channels.length }}</span></button>
-        <button class="tab" :class="{ active: tab === 'unread' }" @click="tab = 'unread'">未读<span class="cnt">{{ unreadCount }}</span></button>
-        <button class="tab" :class="{ active: tab === 'read' }" @click="tab = 'read'">已读<span class="cnt">{{ readCount }}</span></button>
+      <div class="tabs" role="tablist" aria-label="渠道筛选">
+        <button class="tab" role="tab" :aria-selected="tab === 'all'" :class="{ active: tab === 'all' }" @click="tab = 'all'">全部<span class="cnt">{{ state.channels.length }}</span></button>
+        <button class="tab" role="tab" :aria-selected="tab === 'unread'" :class="{ active: tab === 'unread' }" @click="tab = 'unread'">未读<span class="cnt">{{ unreadCount }}</span></button>
+        <button class="tab" role="tab" :aria-selected="tab === 'read'" :class="{ active: tab === 'read' }" @click="tab = 'read'">已读<span class="cnt">{{ readCount }}</span></button>
       </div>
       <label class="searchbox">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.5" y2="16.5" /></svg>
@@ -549,6 +592,7 @@ watch(
         <article
           v-for="ch in visibleChannels"
           :key="ch.id"
+          :data-id="ch.id"
           class="card"
           :class="{ read: ch.read, 'is-new': newIds.has(ch.id) }"
         >
@@ -566,13 +610,13 @@ watch(
               <span v-if="ch.read" class="read-badge">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>已看
               </span>
-              <span class="score" title="羊毛热度分">热度 {{ ch.score }}</span>
+              <span class="score" title="热度 = 羊毛词命中×2 + 兴趣词命中×1，≥ 3 才收录" :aria-label="`热度 ${ch.score} 分`">热度 {{ ch.score }}</span>
             </div>
           </div>
 
           <p class="summary" :class="{ expanded: expandedIds.has(ch.id) }" v-html="summaryHtml(ch)"></p>
           <button
-            v-if="(ch.summary || '').length > 140"
+            v-if="expandedIds.has(ch.id) || clampedIds.has(ch.id)"
             class="expand-btn"
             @click="expandedIds.has(ch.id) ? expandedIds.delete(ch.id) : expandedIds.add(ch.id)"
           >{{ expandedIds.has(ch.id) ? '收起' : '展开全文' }}</button>
@@ -583,7 +627,7 @@ watch(
 
           <div v-if="ch.altLinks?.length" class="alt-links">
             <span class="alt-label">同帖链接</span>
-            <a v-for="u in ch.altLinks" :key="u" :href="u" target="_blank" rel="noopener noreferrer">{{ altHost(u) }}</a>
+            <a v-for="u in ch.altLinks" :key="u" :href="u" :title="u" target="_blank" rel="noopener noreferrer">{{ altLabel(u) }}</a>
           </div>
 
           <div class="card-foot">
@@ -626,9 +670,16 @@ watch(
         <p v-if="!state.engine.running">点击右上角「开始采集」。</p>
         <p v-else>引擎正在跑，抓到第一条羊毛帖后这里就会冒出来。</p>
         <div class="steps">
-          1. 点「开始采集」，会弹出一个专用 Chrome 窗口<br />
-          2. 第一次使用：在那个窗口里登录一次 X（下次不用再登）<br />
-          3. 回来等着——刷「为你推荐」+ 轮搜关键词 + 自动点赞都在后台跑
+          <template v-if="state.engine.needLogin">
+            1. 点上方横幅里的「打开登录窗口」，在弹出的 Chrome 窗口里登录一次 X<br />
+            2. 登录后会自动开始采集<br />
+            3. 回来等着——刷「为你推荐」+ 轮搜关键词 + 自动点赞都在后台跑
+          </template>
+          <template v-else>
+            1. 点「开始采集」，会弹出一个专用 Chrome 窗口<br />
+            2. 第一次使用：在那个窗口里登录一次 X（下次不用再登）<br />
+            3. 回来等着——刷「为你推荐」+ 轮搜关键词 + 自动点赞都在后台跑
+          </template>
         </div>
       </div>
       <div v-else class="empty">
@@ -651,12 +702,11 @@ watch(
       </div>
       <div class="drawer-body">
         <div class="account-hero">
-          <img v-if="state.account?.avatar" class="account-hero-avatar" :src="state.account.avatar" alt="" referrerpolicy="no-referrer" />
+          <img v-if="state.account?.avatar && !avatarFailed" class="account-hero-avatar" :src="state.account.avatar" alt="" referrerpolicy="no-referrer" @error="avatarFailed = true" />
           <div v-else class="account-hero-avatar account-hero-fallback">{{ (state.account?.name || '?')[0] }}</div>
           <div class="account-hero-info">
             <div class="account-hero-name">{{ state.account?.name || (state.engine.needLogin ? '尚未登录' : '未识别到账号') }}</div>
             <div v-if="state.account?.handle" class="account-hero-handle">{{ state.account.handle }}</div>
-            <div v-if="state.account?.userId" class="account-hero-uid">UID {{ state.account.userId }}</div>
           </div>
           <span class="status-pill" :class="statusKind" style="flex: none">
             <span class="dot"></span>{{ state.engine.needLogin ? '未登录' : '已登录' }}
@@ -731,7 +781,6 @@ watch(
         </div>
         <div class="drawer-actions" style="margin-top: 20px">
           <a class="btn btn-ghost" href="/api/export" target="_blank" rel="noopener">下载 HTML 快照</a>
-          <button class="btn btn-ghost" @click="control('export')">导出到 data/export</button>
           <button class="btn btn-danger" :disabled="shuttingDown" @click="confirmShutdownClick">{{ confirmShutdown ? '再点一次确认退出' : '退出程序' }}</button>
         </div>
       </div>
@@ -762,7 +811,7 @@ watch(
     <div class="overlay" @click="showArchive = false"></div>
     <aside class="drawer" aria-label="已归档" role="dialog" aria-modal="true">
       <div class="drawer-head">
-        <h2>已归档 <span class="t">（共 {{ archive.total }} 条）</span></h2>
+        <h2>已归档 <span class="t">（共 {{ archive.total }} 条 · 显示最近 {{ archive.items.length }} 条）</span></h2>
         <button class="icon-btn" ref="drawerClose" @click="showArchive = false" title="关闭">✕</button>
       </div>
       <div class="drawer-body">
@@ -777,6 +826,6 @@ watch(
   </template>
 
   <transition name="fade">
-    <div v-if="toastText" class="toast">{{ toastText }}</div>
+    <div v-if="toastText" class="toast" role="status" aria-live="polite">{{ toastText }}</div>
   </transition>
 </template>

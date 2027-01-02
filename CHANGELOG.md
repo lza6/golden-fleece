@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.1.4 — 2027-01-02（判官 round-4 UI/UX 20 findings 全修）
+
+- **F1 [major]** 「同帖链接」标签带 path（`github.com/soxoj/maigret` 而非 5 个一模一样的 `github.com`），title=完整 URL。
+- **F2** 已读卡不再整卡 opacity 0.58：换 `background: var(--bg-elev)` + 摘要/host 降 `--muted`（对比度 ≈6.4:1 达 AA）。
+- **F3** 落地页 `--faint` 改 #928e85、hero-points 用 `--muted` 13.5px、hero 文字侧加不透明渐变遮罩挡 3D 粒子。
+- **F4** 日志抽屉打开即滚到最新行。**F5** 已归档标题写明「共 N 条 · 显示最近 300 条」。
+- **F6** 「展开全文」只在摘要真被截断时才出现（实测 scrollHeight，不再按 140 字猜）。
+- **F7** 删掉无反馈的重复「导出到 data/export」按钮；导出接口返回 file 时 toast 路径。
+- **F8** 头像 @error / 6 秒挂起兜底到首字母；账号 chip 加 aria-label；窄屏 ≥44px。
+- **F9** 抽屉打开时 header/main 加 inert，Tab 焦点不再跑到遮罩后。
+- **F10** toast `role=status aria-live`；tab 补 `role=tab`/`aria-selected`；页面补 h1（sr-only）。
+- **F11** 窄屏补齐 <44px 触控目标：展开键/同帖链接/原帖/搜索框/品牌/账号键/按钮全部 44。
+- **F12** 出错横幅改人话（约 15 秒后自动重试，原文进 title）；**成功一轮后清除 lastError 并推送**（旧错误横幅不再常驻）。
+- **F13** README ×2 + 落地页「未读永远排最前」旧文案改为「留在原位变暗」。**F14** 账号抽屉删与 @handle 重复的 UID 行。
+- **F15** `prefers-reduced-motion`：看板停 pulse/cardNew，落地页关平滑滚动。**F16** DESIGN.md 对齐 shipped CSS。
+- **F17** ≤340px 隐藏品牌文字（顶栏回两行）。**F18** 落地页功能卡 emoji → 线性 SVG 图标；看板实拍重截（无焦点环）。
+- **F19** 未登录空态三步引导改为「打开登录窗口」路径。**F20** 待赞队列→待点赞（title 说明）；热度加公式 title 与 aria-label。
+- 真机复验：浏览器实点 F1/F2/F4/F5/F6/F9/F10/F11/F14/F20；64/64 测试；verify 4 行 holds；realcalls 22/22。
+
 ## v0.1.3 — 2027-01-01（外部实践 backlog 首批 + 判官 round-3 UI/UX 修复）
 
 - **B-01** 大库写盘节流自适应：渠道 >2000 时 `saveSoon` 去抖 2.5s→15s（`_saveDelay()`），压缩 6MB 级整库重写的写入放大；崩溃最多丢最近 15s 新卡（下一轮重扫）。

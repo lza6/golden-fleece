@@ -154,3 +154,32 @@
 | F7 断线无提示 | minor | `connected` ref + onerror/onopen；断线横幅「连接已断开，正在重试」 | 代码确认（未断线实测） |
 | F8 窄屏 3 行/触控小 | nit | 顶栏隐藏账号文字（2 行）、chips 单行横滚、44px 触控 | 390×844 实测：topbar 143→117、首卡 524→361、44px、overflow 0 |
 | F9 危险按钮无确认 | nit | 退出程序/退出 X 登录 二次点击确认（3s） | 浏览器实点文案「再点一次确认退出」 |
+
+## 11. 判官 round 4（UI/UX 复验，HEAD bea39bf）与修复
+
+判官结论：Ready to ship: **no**；blocker 0 / major 1 / minor 13 / nit 6（20 findings）；round-3 的 9 项修复全部复验通过。triage：**20 accept 全修**（v0.1.4）。
+
+| 发现 | 级别 | 修复 | 验证 |
+|---|---|---|---|
+| F1 同帖链接只有域名（5×github.com） | major | altLabel=host+短 path（title=全 URL） | 实点：github.com/soxoj/maigret 等可分 |
+| F2 已读卡 2.7–2.9:1 | minor | 去 opacity，换底 + 摘要/host --muted | 实测 opacity=1、rgb(155,150,140)、src #928e85 |
+| F3 落地页 --faint/粒子压字 | minor | #928e85、hero-points --muted 13.5px、hero 渐变遮罩 | build:site 后页面含新值 |
+| F4 日志抽屉不尾随 | minor | watch(showLogs) 打开即滚底 | 实点 scrollTop 6035=max 6034 |
+| F5 归档 300/2982 未说明 | minor | 标题「共 N 条 · 显示最近 300 条」 | 实点文案 |
+| F6 展开按钮误现 | minor | refreshClamped 实测 scrollHeight 决定 | 190 按钮 == 190 被截断 |
+| F7 导出按钮无反馈/重复 | minor | 删重复按钮；export 返回 file 时 toast | 实点按钮已无 |
+| F8 头像挂起空白圆 | minor | @error + 6s 挂起兜底首字母；chip aria-label；44px | 代码+实点（本机头像可载，挂起兜底走定时器） |
+| F9 抽屉 Tab 逸出 | minor | drawerOpen → header/main inert | 实点 inert=true/false、焦点在抽屉 |
+| F10 toast/tab/h1 语义 | minor | role=status aria-live；role=tab aria-selected；sr-only h1 | 实点属性 |
+| F11 手机小触控目标 | minor | 展开键/链接/搜索框/品牌/账号/按钮 44px | 390×844 全部 ≥44，overflow 0 |
+| F12 英文报错横幅 | minor | 人话横幅+title 原文；**成功一轮清 lastError**（真 bug 顺带修） | 测 lastError 清除；重启后横幅消失 |
+| F13 未读最前旧文案 | minor | README ×2 + site 文案更新 | build:site |
+| F14 UID 假字段 | minor | 删 UID 行 + README 同步 | 实点 uidRow=false |
+| F15 reduced-motion | minor | 看板停动画；site 关平滑滚动 | CSS |
+| F16 DESIGN.md 漂移 | minor | faint/token/窄屏 grid/三 icon-btn/已读规则对齐 | 本地文档 |
+| F17 280px 三行顶栏 | nit | ≤340px 隐品牌文字 | CSS |
+| F18 emoji 图标+焦点环截图 | nit | 线性 SVG 图标；blur 后重截截图 | docs 重建 |
+| F19 needLogin 引导文案 | nit | needLogin 分支改「打开登录窗口」 | 代码 |
+| F20 术语无解释 | nit | 待点赞 + title；热度 aria-label+公式 title | 实点 |
+
+真实运维事件：02:59–03:04 引擎连续 `login probe failed: timeout: evaluate` ×3 + `timeout: wheel` → 看门狗 `重置浏览器连接` ×2 → round done 恢复（78 轮/日）——F1 看门狗链路活体验证。
