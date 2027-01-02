@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 $logDir = Join-Path $root 'logs'
@@ -74,4 +74,10 @@ try {
     Log 'bootstrap done'
 } catch {
     Log ("ERROR: " + $_.Exception.Message)
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show(("金羊毛启动失败：`n" + $_.Exception.Message + "`n`n详见 logs\launch.log"), "金羊毛") | Out-Null
+    } catch {
+        Write-Host ("金羊毛启动失败：" + $_.Exception.Message + "（详见 logs\launch.log）")
+    }
 }

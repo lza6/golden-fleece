@@ -52,6 +52,22 @@ export class Engine {
     if (this.likeQueue.length) this.log?.info('like', '从 pending 恢复点赞队列', { count: this.likeQueue.length });
   }
 
+  // a like frees one queue slot: pull the oldest queue-full channel back in,
+  // so every new channel gets its turn instead of being dropped forever
+  _refillQueue() {
+    if (this.likeQueue.length >= LIKE_QUEUE_MAX) return;
+    let oldest = null;
+    for (const ch of this.store.channels.values()) {
+      if (ch.likeState !== 'skipped:queue-full') continue;
+      if (!oldest || String(ch.firstSeenAt) < String(oldest.firstSeenAt)) oldest = ch;
+    }
+    if (!oldest) return;
+    const src = oldest.sources?.[0];
+    if (!src) return;
+    this.store.setLikeState(oldest.id, src.tweetId, 'pending');
+    this.likeQueue.push({ tweetId: src.tweetId, tweetUrl: src.tweetUrl, handle: src.handle, channelId: oldest.id, host: oldest.host, queuedAt: Date.now() });
+  }
+
   start() {
     if (this.running) return;
     this.running = true;
@@ -412,6 +428,7 @@ export class Engine {
       }
       this.store.recordLike({ tweetId: cand.tweetId, ok: res, channelId: cand.channelId });
       this.log?.info('like', res === 'already' ? '该帖此前已赞' : '已点赞', { id: cand.tweetId, host: cand.host });
+      this._refillQueue();
       this.changed();
       this.phase = 'idle';
       return; // next like only after the interval, checked on the next step

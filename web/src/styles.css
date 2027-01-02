@@ -135,6 +135,11 @@ main { max-width: 940px; margin: 0 auto; padding: 18px 16px 120px; }
 .searchbox:focus-within { border-color: var(--gold); }
 .searchbox svg { width: 15px; height: 15px; color: var(--faint); flex: none; }
 .searchbox input { flex: 1; border: none; outline: none; background: transparent; color: var(--text); font-size: 13.5px; }
+.sortbox {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--text); padding: 7px 10px; font-size: 13px; outline: none;
+}
+.sortbox:focus { border-color: var(--gold); }
 .searchbox input::placeholder { color: var(--faint); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
@@ -362,24 +367,27 @@ main { max-width: 940px; margin: 0 auto; padding: 18px 16px 120px; }
   .actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
   .act { justify-content: center; padding: 8px 10px; min-height: 44px; }
   .account-chip-text { display: none; }
-  .account-chip { padding: 3px 5px 3px 3px; min-height: 44px; }
+  .account-chip { padding: 3px 5px 3px 3px; min-height: 44px; min-width: 44px; }
   .icon-btn { width: 44px; height: 44px; }
   .tab { min-height: 44px; }
   .chips { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
   .chip { min-height: 44px; flex: none; }
   .btn { min-height: 44px; }
-  .brand { min-height: 44px; }
+  .brand { min-height: 44px; min-width: 44px; }
   .searchbox { min-height: 44px; }
-  .searchbox input { min-height: 38px; }
+  .searchbox input { min-height: 44px; }
+  .sortbox { min-height: 44px; }
   .expand-btn { min-height: 44px; display: inline-flex; align-items: center; }
-  .alt-links a, .src a { display: inline-flex; align-items: center; min-height: 44px; }
+  .alt-links a, .src a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
 }
 @media (max-width: 340px) {
   .brand-text { display: none; }
+  .topbar-inner { gap: 6px; }
+  .icon-btn { width: 38px; height: 38px; }
+  .btn { padding: 8px 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .status-pill .dot { animation: none; }
-  .card.is-new { animation: none; }
+  .status-pill.running .dot, .card.is-new { animation: none; }
   * { scroll-behavior: auto !important; }
 }
 

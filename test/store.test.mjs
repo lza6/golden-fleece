@@ -186,6 +186,18 @@ test('saveSoon: whole-store rewrites throttle harder once the store is large', (
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('score gate: one weak word is not a deal; a strong word alone is; weak+interest must reach 5', () => {
+  const dir = tmpDir();
+  const store = new Store(dir, { ...DEFAULT_CONFIG }, null);
+  const weakOnly = { ...dealTweet('80', 'https://noise.example.com/x'), text: '大学生 开源机械臂 免费 3D 模型 https://noise.example.com/x' };
+  assert.equal(store.ingestTweet(weakOnly).status, 'rejected');
+  const strong = { ...dealTweet('81', 'https://strong.example.com/x'), text: '白嫖 https://strong.example.com/x' };
+  assert.equal(store.ingestTweet(strong).status, 'new');
+  const summed = { ...dealTweet('82', 'https://summed.example.com/x'), text: '免费 API 额度 token 优惠 学生 云 server https://summed.example.com/x' };
+  assert.equal(store.ingestTweet(summed).status, 'new');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('like ledger: records once per tweet and enforces daily count', () => {
   const dir = tmpDir();
   const store = new Store(dir, cfg, null);

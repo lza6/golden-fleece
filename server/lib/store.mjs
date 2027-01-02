@@ -198,8 +198,9 @@ export class Store {
     st.tweetsScanned++;
 
     const { score, hits, dealHits } = scoreText(tweet.text, this.cfg);
-    // must hit at least one real deal word — interests alone never qualify
-    if (dealHits.length === 0 || score < (this.cfg.dealThreshold ?? 3)) {
+    // a strong deal word qualifies on its own; weak words (免费/free/学生…) only
+    // count toward a high total — one weak word alone is never a deal
+    if (dealHits.length === 0 && score < (this.cfg.weakDealMinScore ?? 5)) {
       st.rejected++;
       this.saveSoon();
       return { status: 'rejected', channels: [], score, hits };

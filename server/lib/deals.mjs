@@ -19,7 +19,7 @@ const TRACKING_PARAMS = [
   /^promo_campaign$/i, /^cta_tab$/i, /^highlight_plan$/i, /^mweb_fallback$/i, /^cta$/i,
   // referral / invite codes (t.me?start=, ?code=, ?pid=, ?coupon=, ?userCode=, ...)
   /^start$/i, /^code$/i, /^pid$/i, /^coupon$/i, /^c$/i, /^ref_code$/i,
-  /^usercode$/i, /^invite$/i, /^mwbv$/i,
+  /^usercode$/i, /^invite$/i, /^mwbv$/i, /^aff$/i, /^free$/i, /^sku$/i, /^interval$/i,
 ];
 
 // One tweet carries one channel card. Extra links of the same tweet are kept
@@ -122,14 +122,17 @@ export function pathDisplayOf(canonicalUrl) {
   }
 }
 
-// Scores how "deal-like" a tweet is. Deal words weigh 2, interest words 1.
-// A term that is already a deal keyword is not counted again as an interest
-// (e.g. 免费/free/额度 live in both lists), and callers must require at least
-// one deal-word hit — interests alone can never make a tweet a deal.
+// Scores how "deal-like" a tweet is. Strong deal words weigh 2, weak deal
+// words 1, interest words 1. A term that is already a deal word is not counted
+// again as an interest. The store requires a strong deal word, or a total of
+// weakDealMinScore — one weak word like 免费/free/学生 never qualifies alone.
 export function scoreText(text, cfg) {
   const lower = String(text || '').toLowerCase();
   const dealSet = new Set((cfg.dealKeywords || []).map((k) => String(k).toLowerCase()));
+  const weakList = cfg.weakDealKeywords || [];
+  const weakSet = new Set(weakList.map((k) => String(k).toLowerCase()));
   const dealHits = [];
+  const weakHits = [];
   const interestHits = [];
   let score = 0;
   for (const kw of cfg.dealKeywords || []) {
@@ -138,16 +141,22 @@ export function scoreText(text, cfg) {
       score += 2;
     }
   }
+  for (const kw of weakList) {
+    if (kw && !dealSet.has(String(kw).toLowerCase()) && lower.includes(String(kw).toLowerCase())) {
+      weakHits.push(kw);
+      score += 1;
+    }
+  }
   for (const kw of cfg.interests || []) {
     if (!kw) continue;
     const l = String(kw).toLowerCase();
-    if (dealSet.has(l)) continue; // no double counting
+    if (dealSet.has(l) || weakSet.has(l)) continue; // no double counting
     if (lower.includes(l)) {
       interestHits.push(kw);
       score += 1;
     }
   }
-  return { score, hits: [...new Set([...dealHits, ...interestHits])], dealHits };
+  return { score, hits: [...new Set([...dealHits, ...weakHits, ...interestHits])], dealHits, weakHits };
 }
 
 // External (non-X) links a tweet points to, canonicalized and de-duplicated.

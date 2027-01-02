@@ -16,11 +16,16 @@ export const DEFAULT_CONFIG = {
   keywords: ['羊毛', '免费 API', '免费额度', '白嫖', 'DeepSeek 免费', '免费 VPS', '学生 免费'],
   interests: ['api', 'token', 'deepseek', 'claude', 'openai', 'gpt', 'gemini', '大模型', 'llm', '算力', 'vps', '云', 'server', 'gpu'],
   dealKeywords: [
-    '羊毛', '白嫖', '免费', '免费额度', '免费领', '限免', '领取', '赠送', '额度', '试用',
-    '兑换码', '优惠码', '优惠', '学生', '教育', '补贴', '抵扣', '代金券', '抽奖', '福利',
+    '羊毛', '白嫖', '免费额度', '免费领', '限免', '领取', '赠送', '试用',
+    '兑换码', '优惠码', '补贴', '抵扣', '代金券', '抽奖',
     '免费试用', '免费版', '免费使用', '截止', '最后一天', '限时',
-    'free', 'giveaway', 'free tier', 'credits', 'coupon', 'voucher', 'trial', 'promo',
+    'giveaway', 'free tier', 'credits', 'coupon', 'voucher', 'trial', 'promo',
   ],
+  // single words that alone are not a deal (a robot arm tweet says 大学生,
+  // a paid pricing page says "output is free"); they only add 1 point each
+  weakDealKeywords: ['免费', 'free', '额度', '优惠', '福利', '学生', '教育'],
+  // without a strong deal word, weak words + interests must add up to this
+  weakDealMinScore: 5,
   dealThreshold: 3,
   like: { enabled: true, minIntervalSec: 60, maxIntervalSec: 150, maxPerDay: 150, quietHours: [0, 7] },
   maxChannels: 20000,
@@ -41,6 +46,7 @@ export function loadConfig(dataDir = DATA_DIR) {
   if (!Array.isArray(cfg.keywords)) cfg.keywords = DEFAULT_CONFIG.keywords;
   if (!Array.isArray(cfg.interests)) cfg.interests = DEFAULT_CONFIG.interests;
   if (!Array.isArray(cfg.dealKeywords)) cfg.dealKeywords = DEFAULT_CONFIG.dealKeywords;
+  if (!Array.isArray(cfg.weakDealKeywords)) cfg.weakDealKeywords = DEFAULT_CONFIG.weakDealKeywords;
   return cfg;
 }
 

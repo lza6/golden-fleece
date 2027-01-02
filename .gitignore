@@ -39,3 +39,9 @@ opencode.json
 .beads-credential-key
 
 evidence/
+
+# internal work ledgers (kept local, not part of the product)
+workflow_status.md
+test_ledger.md
+policy.md
+reports/

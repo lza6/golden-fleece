@@ -90,3 +90,10 @@ ts	id	event	commit	hash	note	result
 2027-01-01T19:09:00Z	like-gate-preconditions	run	bea39bf	e711e89f3ab1858a	exit 0, 3.2 s	holds
 2027-01-01T19:09:03Z	parser-extraction	run	bea39bf	8428912e237ae290	exit 0, 3.4 s	holds
 2027-01-01T19:09:06Z	like-gate-preconditions	sync	bea39bf	e711e89f3ab1858a	读 loop.mjs 改动：_loop 成功一轮后清除 lastError 并 changed()（陈旧错误横幅不再常驻）；needLogin 测试加 lastError 清除断言。verify run 18/18 通过	holds
+2027-01-02T06:47:07Z	dedupe-invariants	run	05e6ec5	6985749328681768	exit 0, 3 s	holds
+2027-01-02T06:47:10Z	store-contract	run	05e6ec5	a44ca126beb38b60	exit 0, 3 s	holds
+2027-01-02T06:47:13Z	like-gate-preconditions	run	05e6ec5	b31044074848dd83	exit 0, 3.1 s	holds
+2027-01-02T06:47:16Z	parser-extraction	run	05e6ec5	8428912e237ae290	exit 0, 3 s	holds
+2027-01-02T06:47:19Z	dedupe-invariants	sync	05e6ec5	6985749328681768	读 deals.mjs 改动：scoreText 拆分强/弱 deal 词（weakDealKeywords 1 分、强词 2 分、弱/强不进 interests 重复计分；返回 weakHits）；TRACKING_PARAMS +aff/free/sku/interval。verify run 19/19 通过	holds
+2027-01-02T06:47:19Z	store-contract	sync	05e6ec5	a44ca126beb38b60	读 store.mjs 改动：摄入闸门改为『强 deal 词存在 或 score ≥ weakDealMinScore(5)』（单弱词不再入榜）；verify run 19/19 通过	holds
+2027-01-02T06:47:19Z	like-gate-preconditions	sync	05e6ec5	b31044074848dd83	读 loop.mjs 改动：_refillQueue()——每次点赞成功释放空位后，从 skipped:queue-full 按 firstSeenAt 最旧回收 1 张入队尾（pending→queued），队列不再永久丢弃新渠道。verify run 19/19 通过	holds

@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.1.5 — 2027-01-02（判官 round-5 ship 终审 10 findings 全修）
+
+- **F1 [major]** 羊毛判定收紧：dealKeywords 拆强/弱两档——强词（白嫖/领取/赠送/试用/兑换码/优惠码/限时/截止/credits/coupon/trial/giveaway/free tier…）2 分、弱词（免费/free/额度/优惠/福利/学生/教育）1 分；入榜须「强词 ≥1 或 总分 ≥5」——单字「学生」「free」不再够分。看板新增「最新 / 热度」排序开关。
+- **F2 [minor]** 启动器失败可见：bootstrap catch 弹 MessageBox（指向 logs\launch.log）、launch.mjs 依赖安装失败/服务 20 秒未就绪弹提示；README 补「双击没反应看 logs\launch.log」。bootstrap.ps1 存为 UTF-8 BOM（Windows PowerShell 5.1 读无 BOM 中文会乱码炸语法）。
+- **F3 [minor]** 点赞空位回收：每次点赞成功后 `_refillQueue()` 把最早的 `skipped:queue-full` 渠道补回队列尾——被永久放弃的新渠道轮流获得机会。
+- **F4 [minor]** 44px 补齐宽度：`.src a/.alt-links a/.brand/.account-chip` min-width 44 + 居中、searchbox input 44 高、sortbox 44；390 宽实测 0 个 <44 可点目标。
+- **F5 [minor]** TRACKING_PARAMS +aff/free/sku/interval（aff 链接、?free=1、?sku=&interval= 不再拆卡；载入迁移自动合并）。
+- **F6 [nit]** prefers-reduced-motion 选择器权重修复（`.status-pill.running .dot`）——reduce 下 pulse 真停。
+- **F7 [nit]** ≤340px 顶栏再收紧（icon 38px、gap 6）：280 宽 168→116px 两行。
+- **F8 [nit]** README：打开官网/复制链接/复制摘要都会自动标已读；「一帖一卡 + altLinks」更新。
+- **F9 [nit]** 公开仓库移除内部工作台账：workflow_status.md / test_ledger.md / policy.md / reports/ 退出 git（保留本地 + gitignore）。
+- **F10 [nit]** 同帖链接加 title 说明。
+- 测试 64 → 67（48 单测 + 19 性质台账）；verify 4 行 holds；realcalls 22/22。
+
 ## v0.1.4 — 2027-01-02（判官 round-4 UI/UX 20 findings 全修）
 
 - **F1 [major]** 「同帖链接」标签带 path（`github.com/soxoj/maigret` 而非 5 个一模一样的 `github.com`），title=完整 URL。

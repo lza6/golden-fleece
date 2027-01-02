@@ -50,7 +50,7 @@ test('ingest: one tweet makes one channel and queues one like; extra links ride 
   const { dir, engine, store } = makeEngine();
   engine.running = true;
   engine._ingest([{
-    id: '9', handle: 'h', name: 'H', text: '免费 API 额度 https://a.example.com/1 https://b.example.com/2',
+    id: '9', handle: 'h', name: 'H', text: '免费 API 额度 领取 https://a.example.com/1 https://b.example.com/2',
     tweetUrl: 'https://x.com/h/status/9', createdAt: '',
     urls: [{ expandedUrl: 'https://a.example.com/1' }, { expandedUrl: 'https://b.example.com/2' }],
     favorited: false, metrics: {},
@@ -197,6 +197,26 @@ test('_likeGate/_likeStep: night quiet hours park the queue without consuming it
   assert.equal([...store.channels.values()][0].likeState, 'pending');
   cfg.like.quietHours = [hr + 1, hr + 2];
   assert.equal(engine._likeGate(cand), 'ok');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('_likeStep: a successful like refills the queue with the oldest queue-full channel', async () => {
+  const { dir, engine, store } = makeEngine({ maxPerDay: 150 });
+  engine.running = true;
+  engine._ingest([tw('21', 'https://head.example.com/x')], { op: 'HomeTimeline' });
+  assert.equal(engine.likeQueue.length, 1);
+  store.channels.set('sf1', {
+    id: 'sf1', url: 'https://full.example.com/x', canonicalUrl: 'https://full.example.com/x',
+    host: 'full.example.com', path: '/x', summary: 'x', tags: [], score: 5,
+    sources: [{ tweetId: '22', tweetUrl: 'https://x.com/h/status/22', handle: 'h', liked: false }],
+    read: false, readAt: null, likeState: 'skipped:queue-full',
+    firstSeenAt: '2027-01-01T00:00:00.000Z', lastSeenAt: new Date().toISOString(),
+  });
+  await engine._likeStep(fakeLikePage());
+  assert.equal(engine.likeQueue.length, 1, 'the freed slot goes to the queue-full channel');
+  assert.equal(engine.likeQueue[0].channelId, 'sf1');
+  assert.equal(store.channels.get('sf1').likeState, 'pending');
+  assert.equal([...store.channels.values()].find((c) => c.id !== 'sf1').likeState, 'liked');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

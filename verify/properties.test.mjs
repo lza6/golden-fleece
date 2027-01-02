@@ -163,9 +163,22 @@ test('postcondition: TTL keeps fresh unread channels, archives stale ones; a lin
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('invariant: one weak deal word never qualifies; a strong deal word does', () => {
+  const dir = tmpDir();
+  const s = new Store(dir, { ...DEFAULT_CONFIG }, null);
+  const weak = { ...dealTweet('20', 'https://weak.example.com/x'), text: '大学生 免费 3D 模型 https://weak.example.com/x' };
+  assert.equal(s.ingestTweet(weak).status, 'rejected');
+  const strong = { ...dealTweet('21', 'https://strong2.example.com/x'), text: '白嫖 https://strong2.example.com/x' };
+  assert.equal(s.ingestTweet(strong).status, 'new');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('invariant: referral params never split a channel; aggregator links rank last in a dump', () => {
   assert.equal(canonicalizeUrl('https://t.me/k?start=a_1'), canonicalizeUrl('https://t.me/k'));
   assert.equal(canonicalizeUrl('https://example.com/p?code=ref_x'), canonicalizeUrl('https://example.com/p'));
+  assert.equal(canonicalizeUrl('https://bandwagonhost.com/aff.php?aff=71142'), canonicalizeUrl('https://bandwagonhost.com/aff.php?aff=19320'));
+  assert.equal(canonicalizeUrl('https://cloakbrowser.dev/?free=1'), canonicalizeUrl('https://cloakbrowser.dev/'));
+  assert.equal(canonicalizeUrl('https://grok.com/plans/referral?interval=MONTHLY&sku=x'), canonicalizeUrl('https://grok.com/plans/referral'));
   const mk = (u) => { const canonical = canonicalizeUrl(u); return { raw: u, canonical, host: new URL(canonical).hostname, path: '' }; };
   const kept = pickTweetLinks(
     ['https://t.me/chan', 'https://a.example.com/1', 'https://b.example.com/2', 'https://c.example.com/3', 'https://d.example.com/4'].map(mk)
@@ -211,7 +224,7 @@ test('precondition: like allowed only when running, enabled, not liked, under ca
 test('precondition: at most one like candidate per tweet; favorites and non-deals never queue', () => {
   const { dir, engine, store } = engineWith();
   engine._ingest([{
-    id: '10', handle: 'h', name: 'H', text: '免费 API 额度 https://a.example.com/1 https://b.example.com/2',
+    id: '10', handle: 'h', name: 'H', text: '免费 API 额度 领取 https://a.example.com/1 https://b.example.com/2',
     tweetUrl: 'https://x.com/h/status/10', createdAt: '',
     urls: [{ expandedUrl: 'https://a.example.com/1' }, { expandedUrl: 'https://b.example.com/2' }],
     favorited: false, metrics: {},

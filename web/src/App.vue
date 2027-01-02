@@ -11,6 +11,7 @@ const state = reactive({
 });
 const logs = ref([]);
 const tab = ref('all');
+const sortBy = ref('new');
 const query = ref('');
 const activeTag = ref('');
 const showSettings = ref(false);
@@ -193,11 +194,12 @@ const channels = computed(() => {
     );
   }
   // read cards keep their place and just dim (the tabs do the read/unread split)
-  return [...list].sort((a, b) => new Date(b.firstSeenAt) - new Date(a.firstSeenAt));
+  const byNew = (a, b) => new Date(b.firstSeenAt) - new Date(a.firstSeenAt);
+  return [...list].sort(sortBy.value === 'hot' ? (a, b) => (b.score || 0) - (a.score || 0) || byNew(a, b) : byNew);
 });
 
 const visibleChannels = computed(() => channels.value.slice(0, visibleLimit.value));
-watch([tab, query, activeTag], () => { visibleLimit.value = PAGE; });
+watch([tab, query, activeTag, sortBy], () => { visibleLimit.value = PAGE; });
 
 // 「展开全文」 only on cards whose summary is really clamped (measured, not guessed by length)
 async function refreshClamped() {
@@ -574,6 +576,10 @@ watch(
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.5" y2="16.5" /></svg>
         <input v-model="query" type="search" placeholder="搜域名 / 摘要 / 关键词…" />
       </label>
+      <select v-model="sortBy" class="sortbox" aria-label="排序方式">
+        <option value="new">最新</option>
+        <option value="hot">热度</option>
+      </select>
     </div>
 
     <div v-if="allTags.length" class="chips">
@@ -626,7 +632,7 @@ watch(
           </div>
 
           <div v-if="ch.altLinks?.length" class="alt-links">
-            <span class="alt-label">同帖链接</span>
+            <span class="alt-label" title="同一条推文里的其它外链">同帖链接</span>
             <a v-for="u in ch.altLinks" :key="u" :href="u" :title="u" target="_blank" rel="noopener noreferrer">{{ altLabel(u) }}</a>
           </div>
 
