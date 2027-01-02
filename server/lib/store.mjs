@@ -107,8 +107,17 @@ export class Store {
       }
       changed++;
     }
-    if (changed) {
-      this.log?.info('store', '载入时规范化迁移', { migrated: changed, merged });
+    // re-score with the current formula so 热度 means the same for old and new cards
+    let rescored = 0;
+    for (const ch of this.channels.values()) {
+      const s = scoreText(ch.summary || '', this.cfg).score;
+      if (typeof s === 'number' && s !== ch.score) {
+        ch.score = s;
+        rescored++;
+      }
+    }
+    if (changed || rescored) {
+      this.log?.info('store', '载入时规范化迁移', { migrated: changed, merged, rescored });
       this.saveSoon();
     }
     this._trimTweetFanout();
@@ -197,10 +206,11 @@ export class Store {
     }
     st.tweetsScanned++;
 
-    const { score, hits, dealHits } = scoreText(tweet.text, this.cfg);
-    // a strong deal word qualifies on its own; weak words (免费/free/学生…) only
-    // count toward a high total — one weak word alone is never a deal
-    if (dealHits.length === 0 && score < (this.cfg.weakDealMinScore ?? 5)) {
+    const { score, hits, dealHits, weakHits, interestHits } = scoreText(tweet.text, this.cfg);
+    // a strong deal word qualifies on its own; without one, weak words plus at
+    // most 2 interest hits must reach weakDealMinScore — a single 免费 plus a
+    // pile of interest words (a trending mirror, a repo list) no longer passes
+    if (dealHits.length === 0 && weakHits.length + Math.min(interestHits.length, 2) < (this.cfg.weakDealMinScore ?? 5)) {
       st.rejected++;
       this.saveSoon();
       return { status: 'rejected', channels: [], score, hits };

@@ -186,7 +186,7 @@ test('saveSoon: whole-store rewrites throttle harder once the store is large', (
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('score gate: one weak word is not a deal; a strong word alone is; weak+interest must reach 5', () => {
+test('score gate: one weak word is not a deal; a strong word alone is; weak+interest must reach 5 (interest capped at 2)', () => {
   const dir = tmpDir();
   const store = new Store(dir, { ...DEFAULT_CONFIG }, null);
   const weakOnly = { ...dealTweet('80', 'https://noise.example.com/x'), text: '大学生 开源机械臂 免费 3D 模型 https://noise.example.com/x' };
@@ -195,6 +195,21 @@ test('score gate: one weak word is not a deal; a strong word alone is; weak+inte
   assert.equal(store.ingestTweet(strong).status, 'new');
   const summed = { ...dealTweet('82', 'https://summed.example.com/x'), text: '免费 API 额度 token 优惠 学生 云 server https://summed.example.com/x' };
   assert.equal(store.ingestTweet(summed).status, 'new');
+  // one weak word + a pile of interest words no longer passes (capped at 2 interest hits)
+  const mirror = { ...dealTweet('83', 'https://mirror.example.com/x'), text: '免费 API token claude gpt vps 云 server deepseek llm gpu https://mirror.example.com/x' };
+  assert.equal(store.ingestTweet(mirror).status, 'rejected');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('migration: scores are recomputed with the current formula on load', () => {
+  const dir = tmpDir();
+  let store = new Store(dir, { ...DEFAULT_CONFIG }, null);
+  store.ingestTweet({ ...dealTweet('90', 'https://rescore.example.com/x'), text: '白嫖 免费 API 领取 https://rescore.example.com/x' });
+  const ch = [...store.channels.values()][0];
+  ch.score = 99; // stale score from an older formula
+  store.flush();
+  store = new Store(dir, { ...DEFAULT_CONFIG }, null);
+  assert.equal(store.channels.get(ch.id).score, 6); // 白嫖2 + 免费1 + 领取2 + api1
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

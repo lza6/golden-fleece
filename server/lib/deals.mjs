@@ -156,7 +156,7 @@ export function scoreText(text, cfg) {
       score += 1;
     }
   }
-  return { score, hits: [...new Set([...dealHits, ...weakHits, ...interestHits])], dealHits, weakHits };
+  return { score, hits: [...new Set([...dealHits, ...weakHits, ...interestHits])], dealHits, weakHits, interestHits };
 }
 
 // External (non-X) links a tweet points to, canonicalized and de-duplicated.

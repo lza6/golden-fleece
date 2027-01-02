@@ -616,7 +616,7 @@ watch(
               <span v-if="ch.read" class="read-badge">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12" /></svg>已看
               </span>
-              <span class="score" title="热度 = 羊毛词命中×2 + 兴趣词命中×1，≥ 3 才收录" :aria-label="`热度 ${ch.score} 分`">热度 {{ ch.score }}</span>
+              <span class="score" title="热度 = 强羊毛词×2 + 弱词/兴趣词×1；强词命中或总分 ≥5 才收录" :aria-label="`热度 ${ch.score} 分`">热度 {{ ch.score }}</span>
             </div>
           </div>
 

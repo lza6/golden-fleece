@@ -1,6 +1,14 @@
 # Changelog
 
-## v0.1.5 — 2027-01-02（判官 round-5 ship 终审 10 findings 全修）
+## v0.1.6 — 2027-01-02（终审收尾：判定精度微调 + 文档与仓库卫生）
+
+- 判定闸门再收紧一档：无强词时，弱词 + 兴趣词路径的兴趣得分封顶 2 分（「免费 + 一堆技术热词」的镜像/清单帖不再过线）；强词表不变——「截止/限时/试用/免费版」降档会误杀「学生版免费…今晚截止」这类真羊毛，留待标注数据再做。
+- 载入时按当前公式重算 热度 score（新旧卡可比，热度排序不再全是旧公式遗留的高分卡）。
+- 公开仓库卫生：verify 的 history/ledger/mutation/red 台账退出跟踪（本地保留）；CHANGELOG 各版标题改为面向用户的描述。
+- 文案对齐：热度说明 / README 改新公式与「最新/热度」排序、删掉旧「导出到 data/export」句；README 注明改端口需同步 launch.mjs / stop.ps1。
+- 测试 67 → 68（49 单测 + 19 性质台账）。
+
+## v0.1.5 — 2027-01-02（判定精度收紧 + 稳定性与易用性修复）
 
 - **F1 [major]** 羊毛判定收紧：dealKeywords 拆强/弱两档——强词（白嫖/领取/赠送/试用/兑换码/优惠码/限时/截止/credits/coupon/trial/giveaway/free tier…）2 分、弱词（免费/free/额度/优惠/福利/学生/教育）1 分；入榜须「强词 ≥1 或 总分 ≥5」——单字「学生」「free」不再够分。看板新增「最新 / 热度」排序开关。
 - **F2 [minor]** 启动器失败可见：bootstrap catch 弹 MessageBox（指向 logs\launch.log）、launch.mjs 依赖安装失败/服务 20 秒未就绪弹提示；README 补「双击没反应看 logs\launch.log」。bootstrap.ps1 存为 UTF-8 BOM（Windows PowerShell 5.1 读无 BOM 中文会乱码炸语法）。
@@ -14,7 +22,7 @@
 - **F10 [nit]** 同帖链接加 title 说明。
 - 测试 64 → 67（48 单测 + 19 性质台账）；verify 4 行 holds；realcalls 22/22。
 
-## v0.1.4 — 2027-01-02（判官 round-4 UI/UX 20 findings 全修）
+## v0.1.4 — 2027-01-02（界面细节与可访问性修复）
 
 - **F1 [major]** 「同帖链接」标签带 path（`github.com/soxoj/maigret` 而非 5 个一模一样的 `github.com`），title=完整 URL。
 - **F2** 已读卡不再整卡 opacity 0.58：换 `background: var(--bg-elev)` + 摘要/host 降 `--muted`（对比度 ≈6.4:1 达 AA）。
@@ -33,7 +41,7 @@
 - **F19** 未登录空态三步引导改为「打开登录窗口」路径。**F20** 待赞队列→待点赞（title 说明）；热度加公式 title 与 aria-label。
 - 真机复验：浏览器实点 F1/F2/F4/F5/F6/F9/F10/F11/F14/F20；64/64 测试；verify 4 行 holds；realcalls 22/22。
 
-## v0.1.3 — 2027-01-01（外部实践 backlog 首批 + 判官 round-3 UI/UX 修复）
+## v0.1.3 — 2027-01-01（夜间静默点赞 + 一帖一卡 + 界面修复）
 
 - **B-01** 大库写盘节流自适应：渠道 >2000 时 `saveSoon` 去抖 2.5s→15s（`_saveDelay()`），压缩 6MB 级整库重写的写入放大；崩溃最多丢最近 15s 新卡（下一轮重扫）。
 - **B-02** `_writeAtomic` 加 fsync（`writeFileSync(tmp, data, { flush: true })`）；`saveConfig` 改 tmp+rename 原子写。
@@ -52,7 +60,7 @@
 - **R3-F9 [nit]** 「退出程序」「退出 X 登录」二次点击确认（3 秒窗口）。
 - 真机复验：realcalls 22/22；浏览器实点 F1/F2/F3/F6/F8/F9；迁移 dropped 900；64 测试全绿。
 
-## v0.1.2 — 2027-01-01（round-1 判官 findings + 处刑审查 P1 修复）
+## v0.1.2 — 2027-01-01（稳定性、去重与台账修复）
 
 - **F1 [blocker]** 页面被关/崩后重建时，capture 监听随每轮 `_round()` 重挂（WeakSet 按 page 去重），不再出现「状态显示刷推荐流但不再入库」。
 - **F2 [blocker]** 羊毛判定必须命中至少一个 deal 词；兴趣词不再对 deal 词双重计分（免费/free/额度）。真机抽检新入库渠道 score 7–15，单字噪声消失。
