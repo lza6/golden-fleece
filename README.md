@@ -137,10 +137,10 @@ docs/                   落地页构建产物（GitHub Pages 直接托管）
 ## 测试
 
 ```bash
-npm test        # node --test：67 用例（48 单测 + 19 性质台账）
+npm test        # node --test：68 用例（49 单测 + 19 性质台账）
 ```
 
-覆盖：单测 48 项 + verify/ 性质台账 19 项（sampled）；覆盖：GraphQL 解析（三种 tweet 形态 + note_tweet + 墓碑 + 引用/转推不重复提取）、URL 规范化幂等与变体合并（含参数顺序、twitter.com 旧域名、非 URL 跳转参数、推荐/邀请参数、aff/free/sku/interval）、去重/来源合并/已读持久化/TTL 与硬上限淘汰、一帖一卡 + altLinks、羊毛判定强/弱词门槛（单字 免费/free/学生 不再够分）、点赞闸门（间隔/日上限不清队列/夜间静默不清队列/已赞/开关/队列重建/失败重试/空位回收）、引擎看门狗与浏览器重置、logout Cookie 作用域、字面量渠道 id 稳定、真实抓包 fixture（35 条推文）回归。
+覆盖：单测 49 项 + verify/ 性质台账 19 项（sampled）；覆盖：GraphQL 解析（三种 tweet 形态 + note_tweet + 墓碑 + 引用/转推不重复提取）、URL 规范化幂等与变体合并（含参数顺序、twitter.com 旧域名、非 URL 跳转参数、推荐/邀请参数、aff/free/sku/interval）、去重/来源合并/已读持久化/TTL 与硬上限淘汰、一帖一卡 + altLinks、羊毛判定强/弱词门槛（单字 免费/free/学生 不再够分）、点赞闸门（间隔/日上限不清队列/夜间静默不清队列/已赞/开关/队列重建/失败重试/空位回收）、引擎看门狗与浏览器重置、logout Cookie 作用域、字面量渠道 id 稳定、真实抓包 fixture（35 条推文）回归。
 
 ## 数据与隐私
 
