@@ -180,6 +180,7 @@ export class BrowserManager {
       }
       if (browser && this.browser === browser) {
         this.browser = null;
+        try { browser.close?.().catch?.(() => {}); } catch { /* ignore */ }
         dropped = true;
       }
       // close() clears the refs first, so its own close/disconnect events stay silent

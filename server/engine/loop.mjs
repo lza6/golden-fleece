@@ -452,7 +452,13 @@ export class Engine {
   async _doLike(page, cand) {
     const url = `https://x.com/i/status/${cand.tweetId}`;
     let saw429 = false;
-    const onResponse = (res) => { try { if (res.status() === 429) saw429 = true; } catch { /* ignore */ } };
+    const onResponse = (res) => {
+      try {
+        if (res.status() !== 429) return;
+        // only X's own responses count — a 429 on a media CDN is not a risk signal
+        if (/^https?:\/\/([^/]+\.)?(x|twitter)\.com\//.test(res.url())) saw429 = true;
+      } catch { /* ignore */ }
+    };
     page.on?.('response', onResponse);
     const waitActionable = (ms) =>
       page
@@ -468,7 +474,7 @@ export class Engine {
         ready = await waitActionable(8000);
       }
       // a 429 or a challenge wall means pushing further only deepens the risk control
-      if (saw429 || (!ready && (await this._riskWall(page)))) {
+      if (saw429 || (await this._riskWall(page))) {
         this.log?.warn('like', '点赞遇风控信号', { id: cand.tweetId, http429: saw429 });
         return 'rate-limited';
       }

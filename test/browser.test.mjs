@@ -26,10 +26,11 @@ test('page crash drops the page reference and closes the dead page', () => {
   assert.equal(closed, 1);
 });
 
-test('CDP disconnect and context close drop stale references', () => {
+test('CDP disconnect and context close drop stale references and close the CDP connection', () => {
   const b = bm();
   const ctx1 = emitter({});
-  const br1 = emitter({});
+  let brClosed = 0;
+  const br1 = emitter({ close: async () => { brClosed++; } });
   b.context = ctx1;
   b.browser = br1;
   b.page = emitter({});
@@ -39,12 +40,26 @@ test('CDP disconnect and context close drop stale references', () => {
   assert.equal(b.context, null);
   assert.equal(b.browser, null);
   assert.equal(b.page, null);
+  assert.equal(brClosed, 1, 'the stale CDP connection must be closed, not leaked');
 
   const ctx2 = emitter({});
+  const br2 = emitter({ close: async () => {} });
   b.context = ctx2;
-  b.mode = 'managed';
-  b._watchContext(ctx2, null, 'managed');
+  b.browser = br2;
+  b.mode = 'attached';
+  b._watchContext(ctx2, br2, 'attached');
   ctx2.emit('close');
+  assert.equal(b.context, null);
+  assert.equal(b.browser, null);
+});
+
+test('context close in managed mode drops the context', () => {
+  const b = bm();
+  const ctx = emitter({});
+  b.context = ctx;
+  b.mode = 'managed';
+  b._watchContext(ctx, null, 'managed');
+  ctx.emit('close');
   assert.equal(b.context, null);
   assert.equal(b.mode, null);
 });

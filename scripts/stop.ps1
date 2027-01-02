@@ -1,10 +1,6 @@
 $root = Split-Path $PSScriptRoot -Parent
-try {
-    Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:43110/api/control' -ContentType 'application/json' -Body '{"action":"shutdown"}' -TimeoutSec 6 | Out-Null
-} catch { }
-Start-Sleep -Seconds 3
 
-# kill the supervisor first so it cannot respawn a force-killed server
+# kill the supervisor first: once it is gone nothing can respawn the server mid-stop
 $launchPidFile = Join-Path $root 'data\launch.pid'
 if (Test-Path $launchPidFile) {
     $supervisorPid = 0
@@ -17,6 +13,11 @@ if (Test-Path $launchPidFile) {
     }
     Remove-Item $launchPidFile -ErrorAction SilentlyContinue
 }
+
+try {
+    Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:43110/api/control' -ContentType 'application/json' -Body '{"action":"shutdown"}' -TimeoutSec 6 | Out-Null
+} catch { }
+Start-Sleep -Seconds 3
 
 $pidFile = Join-Path $root 'data\server.pid'
 if (Test-Path $pidFile) {
@@ -31,3 +32,9 @@ if (Test-Path $pidFile) {
     }
     Remove-Item $pidFile -ErrorAction SilentlyContinue
 }
+
+# a server that was mid-boot when the supervisor died reports its real pid here; stop it too
+try {
+    $h = Invoke-RestMethod 'http://127.0.0.1:43110/api/health' -TimeoutSec 2
+    if ($h.pid) { try { Stop-Process -Id ([int]$h.pid) -Force -ErrorAction SilentlyContinue } catch { } }
+} catch { }

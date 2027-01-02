@@ -309,19 +309,25 @@ test('_checkLogin: a failed page probe throws (engine fault); a real logged-out 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('_doLike: a 429 during the like flow becomes a rate-limit signal', async () => {
+test('_doLike: a 429 from x.com becomes a rate-limit signal; a CDN 429 is ignored', async () => {
   const { dir, engine } = makeEngine();
-  let handler = null;
-  const page = {
-    on: (ev, fn) => { if (ev === 'response') handler = fn; },
-    off: (ev) => { if (ev === 'response') handler = null; },
-    goto: async () => { handler?.({ status: () => 429 }); },
-    reload: async () => {},
-    waitForSelector: async () => { throw new Error('timeout'); },
-    evaluate: async () => ({ challenge: false, arkose: false }),
-  };
-  assert.equal(await engine._doLike(page, { tweetId: '429' }), 'rate-limited');
-  assert.equal(handler, null, 'the response listener is detached afterwards');
+  function mkPage(url) {
+    const page = {
+      handler: null,
+      on(ev, fn) { if (ev === 'response') page.handler = fn; },
+      off(ev) { if (ev === 'response') page.handler = null; },
+      goto: async () => { page.handler?.({ status: () => 429, url: () => url }); },
+      reload: async () => {},
+      waitForSelector: async () => { throw new Error('timeout'); },
+      evaluate: async () => ({ challenge: false, arkose: false }),
+    };
+    return page;
+  }
+  const cdn = mkPage('https://pbs.twimg.com/media/abc.jpg');
+  assert.equal(await engine._doLike(cdn, { tweetId: '429a' }), false, 'a CDN 429 is not a risk signal');
+  const x = mkPage('https://x.com/i/api/graphql/abc/FavoriteTweet');
+  assert.equal(await engine._doLike(x, { tweetId: '429b' }), 'rate-limited');
+  assert.equal(x.handler, null, 'the response listener is detached afterwards');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

@@ -140,10 +140,10 @@ docs/                   落地页构建产物（GitHub Pages 直接托管）
 ## 测试
 
 ```bash
-npm test        # node --test：75 用例（56 单测 + 19 性质台账）；GitHub Actions CI 在 push/PR 上跑同一命令
+npm test        # node --test：79 用例（60 单测 + 19 性质台账）；GitHub Actions CI 在 push/PR 上跑同一命令
 ```
 
-覆盖：单测 56 项 + verify/ 性质台账 19 项（sampled）；覆盖：GraphQL 解析（三种 tweet 形态 + note_tweet + 墓碑 + 引用/转推不重复提取）、URL 规范化幂等与变体合并（含参数顺序、twitter.com 旧域名、非 URL 跳转参数、推荐/邀请参数、aff/free/sku/interval）、去重/来源合并/已读持久化/TTL 与硬上限淘汰、一帖一卡 + altLinks、羊毛判定强/弱词门槛（单字 免费/free/学生 不再够分）、点赞闸门（间隔/日上限不清队列/夜间静默不清队列/已赞/开关/队列重建/失败重试/空位回收）、点赞风控长退避（429/验证墙不烧候选）、浏览器 crash/断开监听与页龄回收、引擎看门狗与浏览器重置、logout Cookie 作用域、字面量渠道 id 稳定、真实抓包 fixture（35 条推文）回归。
+覆盖：单测 60 项 + verify/ 性质台账 19 项（sampled）；覆盖：GraphQL 解析（三种 tweet 形态 + note_tweet + 墓碑 + 引用/转推不重复提取）、URL 规范化幂等与变体合并（含参数顺序、twitter.com 旧域名、非 URL 跳转参数、推荐/邀请参数、aff/free/sku/interval）、去重/来源合并/已读持久化/TTL 与硬上限淘汰、一帖一卡 + altLinks、羊毛判定强/弱词门槛（单字 免费/free/学生 不再够分）、点赞闸门（间隔/日上限不清队列/夜间静默不清队列/已赞/开关/队列重建/失败重试/空位回收）、点赞风控长退避（429/验证墙不烧候选，CDN 429 不误判）、浏览器 crash/断开监听与页龄回收、启动器监督循环（exit 0 停 / 指数退避 / 健康复位 / pid 归属）、引擎看门狗与浏览器重置、logout Cookie 作用域、字面量渠道 id 稳定、真实抓包 fixture（35 条推文）回归。
 
 ## 数据与隐私
 

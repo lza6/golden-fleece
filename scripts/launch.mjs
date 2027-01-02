@@ -40,28 +40,64 @@ function openBrowser() {
 
 // supervisor: stays resident and respawns the server when it exits unexpectedly;
 // a clean exit (code 0 — stop.ps1 / shutdown API / port already taken) ends supervision
-async function supervise() {
-  fs.mkdirSync(path.join(ROOT, 'data'), { recursive: true });
-  const pidFile = path.join(ROOT, 'data', 'launch.pid');
-  fs.writeFileSync(pidFile, String(process.pid));
-  process.on('exit', () => { try { fs.unlinkSync(pidFile); } catch { /* ignore */ } });
-  log('supervisor started pid=' + process.pid);
+export function cleanupPidFile(pidFile, selfPid) {
+  try {
+    // only the owner removes the file — a losing second supervisor must not delete the winner's pid
+    if (fs.readFileSync(pidFile, 'utf8').trim() === String(selfPid)) fs.unlinkSync(pidFile);
+  } catch { /* ignore */ }
+}
+
+function readPidFile(file) {
+  try {
+    const n = parseInt(fs.readFileSync(file, 'utf8').trim(), 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e?.code === 'EPERM';
+  }
+}
+
+// exported for tests: supervision loop with injectable spawn/clock
+export async function superviseLoop({ spawnServer, log: logFn = log, now = () => Date.now(), wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  const spawnOne = spawnServer || (() => spawn(process.execPath, [path.join(ROOT, 'server', 'main.mjs')], { cwd: ROOT, stdio: 'ignore', windowsHide: true }));
   let backoffMs = 5000;
   for (;;) {
-    const startedAt = Date.now();
-    const child = spawn(process.execPath, [path.join(ROOT, 'server', 'main.mjs')], { cwd: ROOT, stdio: 'ignore', windowsHide: true });
-    log('server spawned pid=' + child.pid);
+    const startedAt = now();
+    const child = spawnOne();
+    logFn('server spawned pid=' + child.pid);
     const exit = await new Promise((resolve) => {
       child.on('exit', (code, signal) => resolve({ code, signal }));
       child.on('error', (e) => resolve({ code: -1, signal: String(e?.message || e).slice(0, 120) }));
     });
-    const ranSec = Math.round((Date.now() - startedAt) / 1000);
-    if (exit.code === 0) { log(`server exited cleanly after ${ranSec}s, supervisor stopping`); return; }
+    const ranSec = Math.round((now() - startedAt) / 1000);
+    if (exit.code === 0) { logFn(`server exited cleanly after ${ranSec}s, supervisor stopping`); return; }
     if (ranSec >= 120) backoffMs = 5000; // it had been healthy — retry fast again
-    log(`server exited unexpectedly (code=${exit.code} signal=${exit.signal} ran=${ranSec}s), restarting in ${Math.round(backoffMs / 1000)}s`);
-    await new Promise((r) => setTimeout(r, backoffMs));
+    logFn(`server exited unexpectedly (code=${exit.code} signal=${exit.signal} ran=${ranSec}s), restarting in ${Math.round(backoffMs / 1000)}s`);
+    await wait(backoffMs);
     backoffMs = Math.min(backoffMs * 2, 60000);
   }
+}
+
+async function supervise() {
+  fs.mkdirSync(path.join(ROOT, 'data'), { recursive: true });
+  const pidFile = path.join(ROOT, 'data', 'launch.pid');
+  const existing = readPidFile(pidFile);
+  if (existing && existing !== process.pid && pidAlive(existing)) {
+    log(`supervisor already running pid=${existing}, not starting another`);
+    return;
+  }
+  fs.writeFileSync(pidFile, String(process.pid));
+  process.on('exit', () => cleanupPidFile(pidFile, process.pid));
+  log('supervisor started pid=' + process.pid);
+  await superviseLoop();
 }
 
 async function main() {
@@ -82,9 +118,15 @@ async function main() {
     if (!fs.existsSync(path.join(ROOT, 'node_modules', 'playwright-core'))) { notify('金羊毛启动失败：依赖安装失败（npm ci / npm install）。请检查网络后重试；日志见 logs/launch.log'); return; }
   }
 
-  const supervisor = spawn(process.execPath, [fileURLToPath(import.meta.url), '--supervise'], { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true });
-  supervisor.unref();
-  log('supervisor spawned pid=' + supervisor.pid);
+  const pidFile = path.join(ROOT, 'data', 'launch.pid');
+  const existingSup = readPidFile(pidFile);
+  if (existingSup && pidAlive(existingSup)) {
+    log('supervisor already running pid=' + existingSup);
+  } else {
+    const supervisor = spawn(process.execPath, [fileURLToPath(import.meta.url), '--supervise'], { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true });
+    supervisor.unref();
+    log('supervisor spawned pid=' + supervisor.pid);
+  }
 
   let up = false;
   for (let i = 0; i < 40; i++) {
@@ -96,4 +138,5 @@ async function main() {
   if (up) openBrowser();
 }
 
-main().catch((e) => log('ERR ' + (e?.stack || e)));
+const isMain = !!process.argv[1] && path.resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
+if (isMain) main().catch((e) => log('ERR ' + (e?.stack || e)));
