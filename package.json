@@ -1,6 +1,6 @@
 {
   "name": "golden-fleece",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "type": "module",
   "description": "金羊毛 GoldenFleece — X 羊毛雷达：自动发现免费额度与冷门渠道",
