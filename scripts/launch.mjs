@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -65,6 +65,26 @@ function pidAlive(pid) {
   }
 }
 
+function cmdlineOfPid(pid) {
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') return resolve('');
+    execFile(
+      'powershell',
+      ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}" -ErrorAction SilentlyContinue).CommandLine`],
+      { timeout: 8000, windowsHide: true },
+      (err, stdout) => resolve(err ? '' : String(stdout).trim())
+    );
+  });
+}
+
+// a live pid alone is not proof: after a reboot the stale launch.pid may point at any reused pid
+async function supervisorRunning(pid) {
+  if (!pidAlive(pid)) return false;
+  const cmd = await cmdlineOfPid(pid);
+  if (!cmd) return true; // command line unavailable — assume the supervisor is real rather than double-spawn
+  return /scripts[\\/]launch\.mjs/i.test(cmd);
+}
+
 // exported for tests: supervision loop with injectable spawn/clock
 export async function superviseLoop({ spawnServer, log: logFn = log, now = () => Date.now(), wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const spawnOne = spawnServer || (() => spawn(process.execPath, [path.join(ROOT, 'server', 'main.mjs')], { cwd: ROOT, stdio: 'ignore', windowsHide: true }));
@@ -90,7 +110,7 @@ async function supervise() {
   fs.mkdirSync(path.join(ROOT, 'data'), { recursive: true });
   const pidFile = path.join(ROOT, 'data', 'launch.pid');
   const existing = readPidFile(pidFile);
-  if (existing && existing !== process.pid && pidAlive(existing)) {
+  if (existing && existing !== process.pid && (await supervisorRunning(existing))) {
     log(`supervisor already running pid=${existing}, not starting another`);
     return;
   }
@@ -120,7 +140,8 @@ async function main() {
 
   const pidFile = path.join(ROOT, 'data', 'launch.pid');
   const existingSup = readPidFile(pidFile);
-  if (existingSup && pidAlive(existingSup)) {
+  const supervisorWasRunning = !!(existingSup && existingSup !== process.pid && (await supervisorRunning(existingSup)));
+  if (supervisorWasRunning) {
     log('supervisor already running pid=' + existingSup);
   } else {
     const supervisor = spawn(process.execPath, [fileURLToPath(import.meta.url), '--supervise'], { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true });
@@ -129,14 +150,18 @@ async function main() {
   }
 
   let up = false;
-  for (let i = 0; i < 40; i++) {
+  // an already-running supervisor may be mid-backoff (up to 60s); a fresh one should answer in 20s
+  const maxTries = supervisorWasRunning ? 150 : 40;
+  for (let i = 0; i < maxTries; i++) {
     await new Promise((r) => setTimeout(r, 500));
     if (await alive()) { up = true; break; }
   }
-  log(up ? 'server is up' : 'server did not answer within 20s (see logs/app-*.log)');
-  if (!up) notify('金羊毛启动失败：本地服务 20 秒内没有就绪。日志见 logs/app-*.log 与 logs/launch.log');
+  const waitSec = Math.round(maxTries / 2);
+  log(up ? 'server is up' : `server did not answer within ${waitSec}s (see logs/app-*.log)`);
+  if (!up) notify(`金羊毛启动失败：本地服务 ${waitSec} 秒内没有就绪。日志见 logs/app-*.log 与 logs/launch.log`);
   if (up) openBrowser();
 }
 
-const isMain = !!process.argv[1] && path.resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
+function realOr(p) { try { return fs.realpathSync(p); } catch { return p; } }
+const isMain = !!process.argv[1] && realOr(path.resolve(process.argv[1])).toLowerCase() === realOr(fileURLToPath(import.meta.url)).toLowerCase();
 if (isMain) main().catch((e) => log('ERR ' + (e?.stack || e)));

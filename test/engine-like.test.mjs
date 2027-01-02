@@ -343,6 +343,22 @@ test('_doLike: a challenge wall without a like button is a rate-limit signal', a
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('_doLike: a challenge overlay still rate-limits when the like button is present', async () => {
+  const { dir, engine } = makeEngine();
+  let clicked = 0;
+  const btn = { click: async () => { clicked++; } };
+  const page = {
+    goto: async () => {},
+    reload: async () => {},
+    waitForSelector: async () => btn,
+    evaluate: async () => ({ challenge: true, arkose: false }),
+    $: async (sel) => (sel.includes('unlike') ? null : btn),
+  };
+  assert.equal(await engine._doLike(page, { tweetId: 'chal2' }), 'rate-limited');
+  assert.equal(clicked, 0, 'must not click through a challenge wall');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('_likeStep: rate-limited keeps the candidate queued and backs the pipeline off', async () => {
   const { dir, engine, store } = makeEngine({ maxPerDay: 150, rateLimitBackoffMs: 3600000 });
   engine.running = true;

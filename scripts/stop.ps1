@@ -36,5 +36,10 @@ if (Test-Path $pidFile) {
 # a server that was mid-boot when the supervisor died reports its real pid here; stop it too
 try {
     $h = Invoke-RestMethod 'http://127.0.0.1:43110/api/health' -TimeoutSec 2
-    if ($h.pid) { try { Stop-Process -Id ([int]$h.pid) -Force -ErrorAction SilentlyContinue } catch { } }
+    if ($h.pid) {
+        $hproc = Get-CimInstance Win32_Process -Filter "ProcessId=$([int]$h.pid)" -ErrorAction SilentlyContinue
+        if ($hproc -and $hproc.CommandLine -match 'server[\\/]main\.mjs') {
+            try { Stop-Process -Id ([int]$h.pid) -Force -ErrorAction SilentlyContinue } catch { }
+        }
+    }
 } catch { }
