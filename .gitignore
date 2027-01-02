@@ -45,6 +45,7 @@ workflow_status.md
 test_ledger.md
 policy.md
 reports/
+计划书/
 verify/history.tsv
 verify/ledger.tsv
 verify/mutation/
